@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>談判實戰手冊｜劉必榮 談判理論與實務</title>
+<meta name="description" content="台科大 EMBA 談判理論與實務課程重點改寫：分情境的談判技巧，日常就能用。">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <p class="kicker">台科大 EMBA · 談判理論與實務</p>
+    <h1>談判實戰手冊</h1>
+    <p class="sub">劉必榮教授課程重點改寫 —— 遇到什麼場面，就翻哪一招。</p>
+    <div class="search-wrap">
+      <input id="search" type="search" placeholder="搜尋情境或技巧，例如：加薪、殺價、讓步…" autocomplete="off">
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="daily" class="daily" aria-label="今日一招"></section>
+
+  <section class="overview">
+    <button id="overview-toggle" class="overview-toggle" aria-expanded="false">
+      <span>全課心法總覽</span><span class="chev">▾</span>
+    </button>
+    <ul id="overview-list" class="overview-list" hidden></ul>
+  </section>
+
+  <nav id="chips" class="chips" aria-label="情境分類"></nav>
+
+  <section id="cards" class="cards" aria-live="polite"></section>
+
+  <p id="empty" class="empty" hidden>沒有符合的情境，換個關鍵字試試。</p>
+</main>
+
+<footer>
+  <p>內容來源：劉必榮《談判理論與實務》課程講義（台科大 EMBA 115-1）與 Podcast《劉必榮的談判書房》114 集。本站內容為課程重點的改寫整理，僅供學習參考。</p>
+  <p>相關集數連結至 SoundOn 播放頁。</p>
+</footer>
+
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
