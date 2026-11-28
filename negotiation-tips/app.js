@@ -59,6 +59,70 @@
   chipsBox.appendChild(makeChip('全部'));
   cases.forEach(function (c) { chipsBox.appendChild(makeChip(c.short || c.title)); });
 
+  // ---- SEARCH-START ----
+  // 關聯字：同義詞、相關詞，搜尋時一併比對
+  var KEYWORDS = {
+    'case-1': ['加薪', '升遷', '升職', '調薪', '薪水', '薪資', '考績', '考核', '年終', '獎金', '離職', '跳槽', '上司', '主管', '談薪', '績效', '晉升'],
+    'case-2': ['殺價', '砍價', '折扣', '優惠', '比價', '團購', '議價', '還價', '便宜', '降價', '促銷', '特價', '划算', '預算', '採購'],
+    'case-3': ['報價', '定價', '售價', '成交', '客戶', '訂單', '漲價', '毛利', '報價單', '簽約', '業務', '銷售'],
+    'case-4': ['退讓', '妥協', '交換', '讓步', '退一步', '各退一步', '互惠', '交換條件', '底線'],
+    'case-5': ['錨定', '定錨', '開價', '先開價', '後開價', '心理價', '預期', '喊價', '出價'],
+    'case-6': ['掛鉤', '議題', '雙贏', '合作', '配套', '附加', '捆綁', '組合', '價值', '創造價值'],
+    'case-7': ['拖延', '期限', '死線', '截止', '趕時間', '拖', '等', '耗', '最後通牒', '限時', '催'],
+    'case-8': ['生氣', '發火', '翻臉', '冷靜', '衝動', '脾氣', '委屈', '不滿', '吵架', '氣氛', '情緒化'],
+    'case-9': ['談崩', '破局', '僵局', '卡住', '談不下去', '下桌', '離席', '散會', '沒共識', '中斷', '破裂'],
+    'case-10': ['底牌', '王牌', '籌碼', '沒牌', '弱勢', '被動', '沒選擇', '退路', '備案', '替代方案', '底氣', 'BATNA'],
+    'case-11': ['讀心', '看穿', '試探', '觀察', '動機', '意圖', '心理', '判斷', '識破', '摸底', '打聽'],
+    'case-12': ['戰術', '開局', '出牌', '打法', '策略', '高開', '低開', '平開', '先手', '後手', '套路'],
+    'case-13': ['流程', '步驟', '檢查清單', '準備', '上桌前', '收尾', '覆盤', '懶人包', '總整理']
+  };
+
+  function norm(s) {
+    return (s || '').toLowerCase().replace(/[\s　,，。、；：！？!?.'"「」『』（）()\[\]—\-_\/\\]+/g, '');
+  }
+  function haystack(c) {
+    return norm([c.title, c.short, c.scenario]
+      .concat(c.principles || [], c.steps || [], c.mistakes || [])
+      .concat((c.episodes || []).map(function (e) { return e.topic; }))
+      .concat(KEYWORDS[c.id] || []).join(' '));
+  }
+  function bigrams(s) {
+    var out = [];
+    for (var i = 0; i + 1 < s.length; i++) out.push(s.slice(i, i + 2));
+    return out;
+  }
+  // 關聯搜尋：整詞命中最強；中文再拆成二字詞比對，零碎關鍵詞也能找到相關情境；
+  // 英文按詞比對。關聯字（KEYWORDS）命中另外加分，排得更前面。
+  function searchScore(c, q) {
+    var hay = haystack(c);
+    var kw = norm((KEYWORDS[c.id] || []).join(' '));
+    var score = 0;
+    var nq = norm(q);
+    if (!nq) return 0;
+    if (hay.indexOf(nq) !== -1) score += 10;
+    if (kw.indexOf(nq) !== -1) score += 5;
+    q.trim().split(/\s+/).forEach(function (t) {
+      var nt = norm(t);
+      if (!nt) return;
+      if (/^[a-z0-9]+$/.test(nt)) {
+        if (hay.indexOf(nt) !== -1) score += 6;
+        if (kw.indexOf(nt) !== -1) score += 3;
+        return;
+      }
+      if (nt.length >= 2) {
+        bigrams(nt).forEach(function (bg) {
+          if (hay.indexOf(bg) !== -1) score += 2;
+          if (kw.indexOf(bg) !== -1) score += 3;
+        });
+      } else {
+        if (hay.indexOf(nt) !== -1) score += 4;
+        if (kw.indexOf(nt) !== -1) score += 3;
+      }
+    });
+    return score;
+  }
+  // ---- SEARCH-END ----
+
   // ---- 卡片 ----
   function renderCard(c) {
     var card = el('article', 'card');
@@ -112,18 +176,24 @@
   function render() {
     var q = (searchBox.value || '').trim();
     cardsBox.innerHTML = '';
+    var list = cases.slice();
+    if (q) {
+      // 關聯搜尋：按相關分數排序，分數 > 0 才顯示
+      list = list.map(function (c) { return { c: c, s: searchScore(c, q) }; })
+        .filter(function (x) { return x.s > 0; })
+        .sort(function (a, b) { return b.s - a.s || cases.indexOf(a.c) - cases.indexOf(b.c); })
+        .map(function (x) { return x.c; });
+    }
     var shown = 0;
-    cases.forEach(function (c) {
+    list.forEach(function (c) {
       var chipOk = activeChip === '全部' || (c.short || c.title) === activeChip;
-      var hay = [c.title, c.scenario].concat(c.principles || [], c.steps || [], c.mistakes || []).join(' ');
-      var qOk = !q || hay.toLowerCase().indexOf(q.toLowerCase()) !== -1;
-      if (!chipOk || !qOk) return;
+      if (!chipOk) return;
       var card = renderCard(c);
       cardsBox.appendChild(card);
       rendered[c.id] = card;
       shown++;
-      // 搜尋時直接展開，讓命中內容看得見
-      if (q) {
+      // 搜尋時直接展開最相關的前三張，讓命中內容看得見
+      if (q && shown <= 3) {
         var body = card.querySelector('.card-body');
         var head = card.querySelector('.card-head');
         body.hidden = false;
