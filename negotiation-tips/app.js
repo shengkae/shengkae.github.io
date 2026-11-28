@@ -74,15 +74,20 @@
     'case-10': ['底牌', '王牌', '籌碼', '沒牌', '弱勢', '被動', '沒選擇', '退路', '備案', '替代方案', '底氣', 'BATNA'],
     'case-11': ['讀心', '看穿', '試探', '觀察', '動機', '意圖', '心理', '判斷', '識破', '摸底', '打聽'],
     'case-12': ['戰術', '開局', '出牌', '打法', '策略', '高開', '低開', '平開', '先手', '後手', '套路'],
-    'case-13': ['流程', '步驟', '檢查清單', '準備', '上桌前', '收尾', '覆盤', '懶人包', '總整理']
+    'case-13': ['流程', '步驟', '檢查清單', '準備', '上桌前', '收尾', '覆盤', '懶人包', '總整理'],
+    'fw-1': ['權力', '籌碼', '物質', '資訊', '通路', '關係', '白雪公主', '想要'],
+    'fw-2': ['議題', '單變多', '多變單', '掛鉤', '切割', '垂直', '水平', '發散', '收斂', '疆界'],
+    'fw-3': ['成員', '觀眾', '結盟', '雙軌', '引戊入局', '明修棧道', '暗渡陳倉', '上游', '下游'],
+    'fw-4': ['陣營', '授權', '老闆', '拍板', '分化', '縫隙', '請示'],
+    'fw-5': ['實質', '場地', '座位', '溝通管道', '期限', '解構', '象限']
   };
 
   function norm(s) {
     return (s || '').toLowerCase().replace(/[\s　,，。、；：！？!?.'"「」『』（）()\[\]—\-_\/\\]+/g, '');
   }
   function haystack(c) {
-    return norm([c.title, c.short, c.scenario]
-      .concat(c.principles || [], c.steps || [], c.mistakes || [])
+    return norm([c.title, c.short, c.scenario || c.question || '']
+      .concat(c.principles || c.points || [], c.steps || [], c.mistakes || [], c.examples || [])
       .concat((c.episodes || []).map(function (e) { return e.topic; }))
       .concat(KEYWORDS[c.id] || []).join(' '));
   }
@@ -172,6 +177,46 @@
     return card;
   }
 
+  // ---- 五大結構 ----
+  var frameworks = data.frameworks || [];
+  var fwSection = document.querySelector('.frameworks');
+  var fwBox = document.getElementById('framework-cards');
+  var fwIntro = document.getElementById('frameworks-intro');
+  if (fwIntro) fwIntro.textContent = data.frameworks_intro || '';
+  if (!frameworks.length && fwSection) fwSection.hidden = true;
+
+  function renderFrameworkCard(f) {
+    var card = el('article', 'card');
+    card.dataset.id = f.id;
+    var head = el('button', 'card-head');
+    head.setAttribute('aria-expanded', 'false');
+    head.appendChild(el('span', 'icon', f.icon || '📋'));
+    var h2 = el('h2', null, f.title);
+    h2.appendChild(el('span', 'tag', f.question || ''));
+    head.appendChild(h2);
+    head.appendChild(el('span', 'chev', '▾'));
+    var body = el('div', 'card-body');
+    body.hidden = true;
+    function section(title, items) {
+      if (!items || !items.length) return;
+      body.appendChild(el('h3', null, title));
+      var list = el('ul');
+      items.forEach(function (t) { list.appendChild(el('li', null, t)); });
+      body.appendChild(list);
+    }
+    section('要點', f.points);
+    section('例子', f.examples);
+    head.addEventListener('click', function () {
+      var open = body.hidden;
+      body.hidden = !open;
+      head.setAttribute('aria-expanded', String(open));
+      card.toggleAttribute('open', open);
+    });
+    card.appendChild(head);
+    card.appendChild(body);
+    return card;
+  }
+
   var rendered = {};
   function render() {
     var q = (searchBox.value || '').trim();
@@ -201,7 +246,30 @@
         card.toggleAttribute('open', true);
       }
     });
-    emptyBox.hidden = shown !== 0;
+    // 五大結構：同樣吃搜尋，搜尋時按相關分數排序、展開前三張
+    var fwList = frameworks.slice();
+    if (q) {
+      fwList = fwList.map(function (f) { return { c: f, s: searchScore(f, q) }; })
+        .filter(function (x) { return x.s > 0; })
+        .sort(function (a, b) { return b.s - a.s || frameworks.indexOf(a.c) - frameworks.indexOf(b.c); })
+        .map(function (x) { return x.c; });
+    }
+    fwBox.innerHTML = '';
+    var fwShown = 0;
+    fwList.forEach(function (f) {
+      var card = renderFrameworkCard(f);
+      fwBox.appendChild(card);
+      fwShown++;
+      if (q && fwShown <= 3) {
+        var body = card.querySelector('.card-body');
+        var head = card.querySelector('.card-head');
+        body.hidden = false;
+        head.setAttribute('aria-expanded', 'true');
+        card.toggleAttribute('open', true);
+      }
+    });
+    if (fwSection) fwSection.hidden = q ? fwShown === 0 : false;
+    emptyBox.hidden = (shown + fwShown) !== 0;
   }
 
   searchBox.addEventListener('input', render);

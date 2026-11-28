@@ -114,6 +114,9 @@ main { max-width: 860px; margin: 0 auto; padding: 20px 16px 40px; }
 }
 .episodes a:hover { text-decoration: underline; }
 .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+.frameworks { margin-top: 36px; }
+.frameworks h2 { font-size: 21px; margin: 0 0 6px; }
+.frameworks-intro { margin: 0 0 14px; font-size: 15px; color: var(--muted); }
 footer {
   max-width: 860px; margin: 0 auto; padding: 0 16px 40px;
   font-size: 13px; color: var(--muted);
