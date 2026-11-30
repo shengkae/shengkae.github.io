@@ -3,174 +3,925 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI Doc Checker — How much of your doc is AI-written?</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<title>AI Doc Checker — Detect & Humanize AI-Written Text (EN / 中文)</title>
+<meta name="description" content="Client-side AI writing detector and humanizer for English and Chinese (Traditional & Simplified). Supports TXT, Markdown, DOCX, and PDF with sentence heatmaps, burstiness charts, and diff view." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
-  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .gauge-ring { transition: stroke-dashoffset 0.8s ease, stroke 0.8s ease; }
-  .bar-fill { transition: width 0.6s ease; }
-  mark.ai { background: rgba(250, 204, 21, 0.35); color: #fef3c7; border-radius: 3px; padding: 0 1px; }
-  textarea { scrollbar-width: thin; }
+  :root {
+    --bg-page: #111827;
+    --bg-surface: #1a2232;
+    --bg-elevated: #222c3f;
+    --bg-input: #141c2b;
+    --border-subtle: rgba(148, 163, 184, 0.16);
+    --border-strong: rgba(148, 163, 184, 0.28);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --accent-soft: rgba(56, 189, 248, 0.12);
+    --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.14);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.16);
+    --orange: #f97316;
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.16);
+    --radius-lg: 14px;
+    --radius-md: 10px;
+    --radius-sm: 6px;
+    --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 32px 20px 56px;
+  }
+
+  /* Header */
+  .top-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+  }
+  .top-nav-links {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .privacy-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: clamp(1.75rem, 3vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+  }
+  .subtitle {
+    margin: 10px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.98rem;
+    max-width: 72ch;
+  }
+  .disclaimer {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+    max-width: 76ch;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    margin-top: 22px;
+    box-shadow: var(--shadow-card);
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 1.5px dashed var(--border-strong);
+    background: var(--bg-input);
+    border-radius: var(--radius-md);
+    padding: 20px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.06);
+  }
+  .drop-zone-main {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 500;
+  }
+  .drop-zone-sub {
+    margin: 4px 0 0;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+  .file-status {
+    margin: 8px 0 0;
+    font-size: 0.82rem;
+    color: var(--green);
+    font-family: var(--font-mono);
+  }
+  .file-status.error { color: var(--red); }
+
+  /* Textarea */
+  .editor {
+    width: 100%;
+    margin-top: 14px;
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    font-family: var(--font-sans);
+    font-size: 0.92rem;
+    line-height: 1.65;
+    resize: vertical;
+    transition: border-color 0.18s ease;
+    scrollbar-width: thin;
+  }
+  .editor:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .editor::placeholder { color: var(--text-muted); }
+
+  /* Live stats strip */
+  .stats-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+  .stats-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-family: var(--font-mono);
+  }
+  .lang-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 9px 16px;
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.1s ease, opacity 0.16s ease;
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent);
+    color: #0b1220;
+  }
+  .btn-primary:hover:not(:disabled) { background: #7dd3fc; }
+  .btn-success {
+    background: var(--green);
+    color: #052e16;
+  }
+  .btn-success:hover:not(:disabled) { background: #4ade80; }
+  .btn-secondary {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border-color: var(--border-subtle);
+    font-weight: 500;
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: #2b374e;
+    border-color: var(--border-strong);
+  }
+  .btn-sm {
+    padding: 6px 11px;
+    font-size: 0.8rem;
+  }
+  .kbd-hint {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    opacity: 0.7;
+    margin-left: 4px;
+  }
+
+  /* Score overview */
+  .score-overview {
+    display: grid;
+    grid-template-columns: 164px 1fr;
+    gap: 24px;
+    align-items: center;
+  }
+  @media (max-width: 640px) {
+    .score-overview {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      text-align: center;
+    }
+  }
+  .gauge-box {
+    position: relative;
+    width: 156px;
+    height: 156px;
+  }
+  .gauge-svg {
+    width: 156px;
+    height: 156px;
+    transform: rotate(-90deg);
+  }
+  .gauge-ring {
+    transition: stroke-dashoffset 0.75s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.5s ease;
+  }
+  .gauge-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .gauge-num {
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-family: var(--font-mono);
+  }
+  .gauge-label {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    margin-top: 4px;
+  }
+  .verdict-title {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 600;
+  }
+  .verdict-sub {
+    margin: 6px 0 0;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+  }
+  .summary-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  @media (max-width: 640px) {
+    .summary-metrics { justify-content: center; }
+  }
+  .metric-pill {
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 6px 11px;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+  .metric-pill strong {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--border-subtle);
+    margin-top: 22px;
+    padding-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 7px 13px;
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .tab-btn:hover { color: var(--text-primary); background: var(--bg-elevated); }
+  .tab-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: rgba(56, 189, 248, 0.3);
+    font-weight: 600;
+  }
+  .tab-panel { margin-top: 18px; }
+
+  /* Factor bars */
+  .factors-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 20px;
+  }
+  @media (max-width: 680px) {
+    .factors-grid { grid-template-columns: 1fr; }
+  }
+  .factor-item {
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+  }
+  .factor-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 0.86rem;
+  }
+  .factor-name { font-weight: 600; color: var(--text-primary); }
+  .factor-score {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .factor-detail {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+  .bar-track {
+    height: 6px;
+    background: var(--bg-elevated);
+    border-radius: 999px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Annotated Heatmap View */
+  .heatmap-legend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+  .legend-items {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 5px;
+    vertical-align: -1px;
+  }
+  .annotated-doc {
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    font-size: 0.94rem;
+    line-height: 1.85;
+    max-height: 420px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .sent-span {
+    border-radius: 4px;
+    padding: 1px 3px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, outline-color 0.15s ease;
+  }
+  .sent-low { background: transparent; }
+  .sent-low:hover { background: rgba(148, 163, 184, 0.1); }
+  .sent-med { background: rgba(245, 158, 11, 0.16); border-bottom: 1px solid rgba(245, 158, 11, 0.4); }
+  .sent-med:hover { background: rgba(245, 158, 11, 0.26); }
+  .sent-high { background: rgba(239, 68, 68, 0.19); border-bottom: 1px solid rgba(239, 68, 68, 0.55); }
+  .sent-high:hover { background: rgba(239, 68, 68, 0.3); }
+  .sent-span.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  mark.ai-phrase {
+    background: rgba(250, 204, 21, 0.34);
+    color: #fef9c3;
+    border-radius: 3px;
+    padding: 0 3px;
+    font-weight: 500;
+  }
+  mark.ai-phrase.focused {
+    background: #facc15;
+    color: #111827;
+  }
+
+  .inspector-box {
+    margin-top: 12px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    font-size: 0.85rem;
+  }
+  .inspector-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .inspector-reasons {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+  }
+
+  /* Phrase chips */
+  .phrases-section { margin-top: 18px; }
+  .phrases-section h3 {
+    margin: 0 0 10px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .phrase-chip {
+    background: rgba(245, 158, 11, 0.14);
+    color: #fde68a;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.1s ease;
+  }
+  .phrase-chip:hover { background: rgba(245, 158, 11, 0.25); }
+  .phrase-chip.active {
+    background: #facc15;
+    color: #111827;
+    border-color: #facc15;
+    font-weight: 600;
+  }
+
+  /* Rhythm Chart */
+  .chart-wrap {
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    overflow-x: auto;
+  }
+  .chart-caption {
+    margin: 10px 0 0;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+
+  /* Humanizer Controls */
+  .mode-group {
+    display: inline-flex;
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    gap: 3px;
+  }
+  .mode-btn {
+    background: transparent;
+    color: var(--text-secondary);
+    border: none;
+    border-radius: 4px;
+    padding: 6px 12px;
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-btn:hover { color: var(--text-primary); }
+  .mode-btn.active {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .delta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    margin-top: 16px;
+  }
+  .score-transition {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+  }
+  .delta-badge {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .delta-good { background: var(--green-soft); color: #86efac; }
+  .delta-flat { background: var(--bg-elevated); color: var(--text-secondary); }
+  .delta-warn { background: var(--amber-soft); color: #fde68a; }
+
+  /* Diff View */
+  .diff-view {
+    margin-top: 14px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    font-size: 0.91rem;
+    line-height: 1.8;
+    max-height: 360px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .diff-del {
+    background: rgba(239, 68, 68, 0.22);
+    color: #fca5a5;
+    text-decoration: line-through;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+  .diff-ins {
+    background: rgba(34, 197, 94, 0.2);
+    color: #86efac;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+
+  .toast {
+    font-size: 0.82rem;
+    color: var(--green);
+    margin-top: 8px;
+  }
+
+  .hidden { display: none !important; }
+
+  footer {
+    margin-top: 36px;
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
 </style>
 </head>
-<body class="bg-gray-800 text-white min-h-screen">
-<div class="max-w-4xl mx-auto px-4 py-8">
+<body>
+<div class="container">
 
-  <!-- Header -->
-  <header class="mb-6">
-    <div class="flex items-center gap-3 flex-wrap">
-      <h1 class="text-3xl font-bold">AI Doc Checker</h1>
-      <span class="text-xs bg-gray-700 text-gray-300 rounded-full px-2.5 py-1">runs 100% in your browser — nothing is uploaded</span>
+  <nav class="top-nav" aria-label="Site navigation">
+    <div class="top-nav-links">
+      <a href="https://shengkae.github.io/">← All Tools</a>
+      <a href="https://shengkae.github.io/screen-capture-pdf/">Screen Capture Tool</a>
     </div>
-    <p class="text-gray-300 mt-2">Upload a document or paste text to estimate how much of it reads as AI-generated, then humanize it to lower the score. Works in English and Chinese （中文）.</p>
-    <p class="text-gray-400 text-sm mt-1">Heuristic estimate, not a definitive detector. It looks at writing patterns (repetitive phrasing, uniform sentences, AI clichés) — use it as a guide, not a verdict. Outline and bullet-heavy documents have fewer prose signals, so the score leans more on structure there.</p>
-    <a href="https://shengkae.github.io/screen-capture-pdf/" class="text-sm text-sky-400 hover:text-sky-300 underline">← Back to Continuous Screen Capture Tool</a>
+    <span class="privacy-tag">100% client-side — nothing leaves your browser</span>
+  </nav>
+
+  <header>
+    <h1>AI Doc Checker</h1>
+    <p class="subtitle">Analyze documents or pasted text for AI-writing patterns, inspect sentence-by-sentence signals, and humanize flagged passages — in English, Traditional Chinese (繁體中文), and Simplified Chinese (简体中文).</p>
+    <p class="disclaimer">Heuristic estimate, not a definitive detector. Scores combine cliché density, sentence burstiness, vocabulary diversity, formal connectors, punctuation tells, passive/hedging phrasing, and fragment structure.</p>
   </header>
 
-  <!-- Input -->
-  <section class="bg-gray-900 rounded-xl p-5 shadow-lg">
-    <div id="dropZone" class="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-sky-400 transition-colors">
-      <p class="text-lg">Drop a document here, or <span class="text-sky-400 underline">browse</span></p>
-      <p class="text-gray-400 text-sm mt-1">Supports .txt, .md and .docx — or just paste text below</p>
-      <input id="fileInput" type="file" accept=".txt,.md,.docx" class="hidden" />
-      <p id="fileName" class="text-sm text-emerald-400 mt-2 hidden"></p>
+  <!-- Input Card -->
+  <section class="card" aria-label="Document input">
+    <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-label="Upload a document">
+      <p class="drop-zone-main">Drop a document here, or <span style="color:var(--accent);text-decoration:underline;">browse files</span></p>
+      <p class="drop-zone-sub">Supports .txt, .md, .docx, and .pdf — or paste text directly below</p>
+      <input id="fileInput" type="file" accept=".txt,.md,.docx,.pdf" class="hidden" />
+      <p id="fileName" class="file-status hidden"></p>
     </div>
 
-    <textarea id="inputText" rows="9" placeholder="Paste your document text here…" class="w-full mt-4 bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm focus:outline-none focus:border-sky-400 resize-y"></textarea>
+    <textarea id="inputText" class="editor" rows="9" placeholder="Paste your document text here… (Press Ctrl/Cmd + Enter to analyze)"></textarea>
 
-    <div class="flex items-center gap-3 mt-3 flex-wrap">
-      <button id="analyzeBtn" class="bg-sky-500 hover:bg-sky-400 text-white font-semibold px-5 py-2 rounded-lg disabled:opacity-40" disabled>Analyze</button>
-      <button id="clearBtn" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm">Clear</button>
-      <button id="sampleBtn" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm">Try a sample</button>
-      <span id="wordCount" class="text-gray-400 text-sm ml-auto">0 words</span>
+    <div class="stats-strip">
+      <div class="stats-group">
+        <span id="wordCount">0 words</span>
+        <span id="sentCount">0 sentences</span>
+        <span id="readTime">~0 min read</span>
+      </div>
+      <span id="langBadge" class="lang-badge">Auto-detect</span>
+    </div>
+
+    <div class="btn-row">
+      <button id="analyzeBtn" class="btn btn-primary" disabled>Analyze <span class="kbd-hint">⌘↵</span></button>
+      <button id="clearBtn" class="btn btn-secondary">Clear</button>
+      <button id="sampleEnBtn" class="btn btn-secondary">Try EN sample</button>
+      <button id="sampleZhBtn" class="btn btn-secondary">Try 中文 sample</button>
     </div>
   </section>
 
-  <!-- Results -->
-  <section id="results" class="hidden mt-6 bg-gray-900 rounded-xl p-5 shadow-lg">
-    <h2 class="text-xl font-semibold mb-4">AI likelihood</h2>
-    <div class="flex flex-col sm:flex-row items-center gap-6">
-      <div class="relative w-40 h-40 shrink-0">
-        <svg viewBox="0 0 120 120" class="w-40 h-40 -rotate-90">
-          <circle cx="60" cy="60" r="52" fill="none" stroke="#374151" stroke-width="10" />
+  <!-- Results Card -->
+  <section id="results" class="card hidden" aria-label="Analysis results">
+    <div class="card-header">
+      <h2 class="card-title">AI Likelihood Analysis</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="copyReportBtn" class="btn btn-secondary btn-sm">Copy Report (MD)</button>
+        <button id="downloadReportBtn" class="btn btn-secondary btn-sm">Export JSON</button>
+      </div>
+    </div>
+
+    <div class="score-overview">
+      <div class="gauge-box">
+        <svg viewBox="0 0 120 120" class="gauge-svg" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#283548" stroke-width="10" />
           <circle id="gaugeArc" class="gauge-ring" cx="60" cy="60" r="52" fill="none" stroke="#22c55e" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7" />
         </svg>
-        <div class="absolute inset-0 flex flex-col items-center justify-center">
-          <span id="scoreNum" class="text-4xl font-bold">0%</span>
-          <span class="text-xs text-gray-400">AI-generated</span>
+        <div class="gauge-center">
+          <span id="scoreNum" class="gauge-num">0%</span>
+          <span class="gauge-label">AI-likely</span>
         </div>
       </div>
-      <div class="flex-1 w-full">
-        <p id="verdict" class="text-lg font-semibold"></p>
-        <p id="verdictSub" class="text-gray-400 text-sm mt-1"></p>
-        <div id="factors" class="mt-4 space-y-3"></div>
+
+      <div>
+        <p id="verdict" class="verdict-title"></p>
+        <p id="verdictSub" class="verdict-sub"></p>
+        <div id="summaryMetrics" class="summary-metrics"></div>
       </div>
     </div>
-    <div class="mt-5">
-      <h3 class="font-semibold mb-2">Flagged AI-style phrases <span id="phraseCount" class="text-gray-400 text-sm font-normal"></span></h3>
-      <div id="phraseList" class="flex flex-wrap gap-2"></div>
-      <p id="noPhrases" class="text-gray-400 text-sm hidden">No common AI clichés found.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="annotated" role="tab" aria-selected="true">Annotated Text</button>
+      <button class="tab-btn" data-tab="factors" role="tab" aria-selected="false">Signal Breakdown (8)</button>
+      <button class="tab-btn" data-tab="rhythm" role="tab" aria-selected="false">Sentence Rhythm</button>
+    </div>
+
+    <!-- Tab 1: Annotated Text -->
+    <div id="tab-annotated" class="tab-panel">
+      <div class="heatmap-legend">
+        <div class="legend-items">
+          <span><span class="legend-dot" style="background:rgba(239,68,68,0.55)"></span>High AI signal</span>
+          <span><span class="legend-dot" style="background:rgba(245,158,11,0.55)"></span>Moderate signal</span>
+          <span><span class="legend-dot" style="background:rgba(250,204,21,0.75)"></span>AI cliché phrase</span>
+        </div>
+        <span>Click any sentence to inspect why it was flagged</span>
+      </div>
+      <div id="annotatedDoc" class="annotated-doc"></div>
+      <div id="sentenceInspector" class="inspector-box hidden">
+        <div class="inspector-head">
+          <strong id="inspectorTitle">Sentence</strong>
+          <span id="inspectorScore" class="lang-badge"></span>
+        </div>
+        <div id="inspectorText" style="color:var(--text-primary);font-size:0.86rem;"></div>
+        <ul id="inspectorReasons" class="inspector-reasons"></ul>
+      </div>
+
+      <div class="phrases-section">
+        <h3>Flagged AI-style phrases <span id="phraseCount" style="color:var(--text-muted);font-weight:400;font-size:0.84rem;"></span></h3>
+        <div id="phraseList" class="chip-list"></div>
+        <p id="noPhrases" class="hidden" style="color:var(--text-muted);font-size:0.85rem;margin:4px 0 0;">No common AI clichés found.</p>
+      </div>
+    </div>
+
+    <!-- Tab 2: Factors -->
+    <div id="tab-factors" class="tab-panel hidden">
+      <div id="factors" class="factors-grid"></div>
+    </div>
+
+    <!-- Tab 3: Sentence Rhythm Chart -->
+    <div id="tab-rhythm" class="tab-panel hidden">
+      <div class="chart-wrap">
+        <svg id="rhythmSvg" width="100%" height="180" role="img" aria-label="Sentence length burstiness chart"></svg>
+      </div>
+      <p id="rhythmCaption" class="chart-caption"></p>
+    </div>
+    <p id="reportToast" class="toast hidden"></p>
+  </section>
+
+  <!-- Humanizer Card -->
+  <section id="humanizer" class="card hidden" aria-label="Text humanizer">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Humanize Text</h2>
+        <p style="margin:4px 0 0;font-size:0.85rem;color:var(--text-secondary);">Rewrites AI clichés, trims filler, adds natural rhythm, and lets you review every change before copying.</p>
+      </div>
+      <div class="mode-group" role="radiogroup" aria-label="Humanizer strength">
+        <button class="mode-btn" data-mode="light" type="button">Light</button>
+        <button class="mode-btn active" data-mode="balanced" type="button">Balanced</button>
+        <button class="mode-btn" data-mode="strong" type="button">Strong</button>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:0;">
+      <button id="humanizeBtn" class="btn btn-success">Humanize this text</button>
+      <span id="modeDesc" style="font-size:0.82rem;color:var(--text-muted);">Balanced: fixes clichés, adds contractions, and varies sentence lengths.</span>
+    </div>
+
+    <div id="humanizedWrap" class="hidden">
+      <div class="delta-bar">
+        <div class="score-transition">
+          <span id="beforeScoreBadge" style="color:var(--text-secondary);"></span>
+          <span>→</span>
+          <strong id="newScore" style="color:var(--green);"></strong>
+          <span id="scoreDelta" class="delta-badge"></span>
+        </div>
+        <div class="mode-group" role="tablist" aria-label="Humanizer output view">
+          <button id="viewEditBtn" class="mode-btn active" type="button">Editable Text</button>
+          <button id="viewDiffBtn" class="mode-btn" type="button">View Diff</button>
+        </div>
+      </div>
+
+      <textarea id="humanizedText" class="editor" rows="9" aria-label="Humanized text (editable)"></textarea>
+      <div id="diffView" class="diff-view hidden" aria-label="Diff view"></div>
+
+      <div class="btn-row">
+        <button id="copyBtn" class="btn btn-secondary">Copy text</button>
+        <button id="downloadTxtBtn" class="btn btn-secondary">Download .txt</button>
+        <button id="downloadMdBtn" class="btn btn-secondary">Download .md</button>
+        <button id="useHumanizedBtn" class="btn btn-primary">Re-check in Analyzer</button>
+      </div>
+      <p id="copyMsg" class="toast hidden">Copied to clipboard.</p>
     </div>
   </section>
 
-  <!-- Humanizer -->
-  <section id="humanizer" class="hidden mt-6 bg-gray-900 rounded-xl p-5 shadow-lg">
-    <h2 class="text-xl font-semibold mb-1">Humanize it</h2>
-    <p class="text-gray-400 text-sm mb-4">Rewrites AI clichés, adds contractions, breaks up uniform sentences and trims filler — then re-scores the result.</p>
-    <button id="humanizeBtn" class="bg-emerald-500 hover:bg-emerald-400 text-white font-semibold px-5 py-2 rounded-lg">Humanize this text</button>
-    <div id="humanizedWrap" class="hidden mt-4">
-      <div class="flex items-center gap-4 flex-wrap mb-2">
-        <span class="text-sm">New score: <span id="newScore" class="font-bold text-emerald-400"></span></span>
-        <span id="scoreDelta" class="text-sm text-gray-300"></span>
-      </div>
-      <textarea id="humanizedText" rows="9" readonly class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm resize-y"></textarea>
-      <div class="flex gap-3 mt-3 flex-wrap">
-        <button id="copyBtn" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm">Copy humanized text</button>
-        <button id="downloadBtn" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm">Download .txt</button>
-        <button id="useHumanizedBtn" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm">Re-check this version</button>
-      </div>
-      <p id="copyMsg" class="text-emerald-400 text-sm mt-2 hidden">Copied to clipboard.</p>
-    </div>
-  </section>
-
-  <footer class="text-gray-500 text-xs mt-8 text-center">
-    Heuristic, client-side check. No text leaves your browser. For a definitive assessment, use a dedicated detector or human review.
+  <footer>
+    Heuristic, client-side check. No text is sent to any server. Use alongside human judgment for important documents.
   </footer>
 </div>
 
 <script>
-/* ================= AI phrase list ================= */
+if (typeof pdfjsLib !== "undefined") {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+/* ================= English AI phrase & replacement dictionaries ================= */
 const AI_PHRASES = [
-  "delve into","delve","in conclusion","furthermore","moreover","in addition","additionally",
+  "delve into","delve deeper","delve","in conclusion","furthermore","moreover","in addition","additionally",
   "it is important to note","it is worth noting","it should be noted","it is crucial to",
-  "it's important to note","it's worth noting","in today's fast-paced world","in the ever-evolving landscape",
-  "tapestry","landscape of","realm of","pivotal","crucial role","plays a crucial role",
-  "a testament to","shed light on","navigate the complexities","in summary","to summarize",
+  "it's important to note","it's worth noting","it's worth mentioning","it is worth mentioning",
+  "in today's fast-paced world","in the ever-evolving landscape","in the realm of","in a world where",
+  "rapidly evolving","ever-changing","as we navigate","tapestry","rich tapestry","landscape of","realm of",
+  "pivotal","crucial role","plays a crucial role","crucial aspect","a testament to","stands as a","serves as a",
+  "shed light on","navigate the complexities","pave the way","foster a sense of","in summary","to summarize",
   "on the other hand","as a result","consequently","in light of","with that being said",
   "at the end of the day","when it comes to","in terms of","the fact that","utilize","utilise",
-  "leverage","facilitate","underscore","underscores","highlight the importance",
+  "leverage","facilitate","underscore","underscores","highlight the importance","spearhead","bolster","elevate",
   "not only but also","in order to","due to the fact that","a wide range of","a variety of",
-  "cutting-edge","state-of-the-art","groundbreaking","revolutionize","seamless","seamlessly",
-  "empower","foster","fostering","holistic","paramount","intricate","intricacies",
-  "multifaceted","nuanced","nuances","delve deeper","let's explore","let's dive",
-  "in this article","in this blog","overall","ultimately","firstly","secondly","thirdly",
-  "lastly","in essence","in other words","that being said","it is evident","it is clear that",
+  "cutting-edge","state-of-the-art","groundbreaking","revolutionize","transformative","paradigm shift",
+  "seamless","seamlessly","empower","foster","fostering","holistic","paramount","intricate","intricacies",
+  "multifaceted","nuanced","nuances","let's explore","let's dive","deep dive","dive into",
+  "in this article","in this blog","overall","ultimately","firstly","secondly","thirdly","lastly",
+  "in essence","in other words","that being said","it is evident","it is clear that","notably",
   "significant impact","game-changer","game changer","unlock the potential","harness the power",
-  "embark on","embarking on","rich tapestry","vibrant","bustling","nestled",
+  "unleash","poised to","cornerstone","linchpin","synergy","beacon","key takeaway",
+  "embark on","embarking on","vibrant","bustling","nestled",
   "a myriad of","myriad","plethora","a plethora of","boasts","boast",
   "meticulous","meticulously","comprehensive","comprehensively","robust","robustly"
 ];
 
-/* ================= Humanizer replacements ================= */
-const REPLACEMENTS = [
-  [/delve into/gi, "look at"], [/delve/gi, "dig into"],
-  [/in conclusion/gi, ""], [/furthermore/gi, "What's more"], [/moreover/gi, "Plus"],
+const REPLACEMENTS_EN_CORE = [
+  [/delve deeper/gi, "dig deeper"], [/delve into/gi, "look at"], [/delve/gi, "dig into"],
+  [/in conclusion,?/gi, ""], [/furthermore/gi, "What's more"], [/moreover/gi, "Plus"],
   [/in addition/gi, "On top of that"], [/additionally/gi, "And"],
   [/it is important to note that/gi, ""], [/it's important to note that/gi, ""],
   [/it is worth noting that/gi, ""], [/it's worth noting that/gi, ""],
+  [/it is worth mentioning that/gi, ""], [/it's worth mentioning that/gi, ""],
   [/it should be noted that/gi, ""], [/it is crucial to/gi, "you need to"],
   [/in today's fast-paced world/gi, "These days"],
   [/in the ever-evolving landscape of/gi, "in"], [/in the ever-evolving landscape/gi, "today"],
+  [/in the realm of/gi, "in"], [/in a world where/gi, "today, when"],
+  [/rapidly evolving/gi, "fast-changing"], [/ever-changing/gi, "changing"],
+  [/as we navigate/gi, "as we work through"],
   [/landscape of/gi, "world of"], [/realm of/gi, "world of"],
-  [/plays a crucial role/gi, "is key"], [/crucial role/gi, "key part"], [/crucial/gi, "key"],
+  [/plays a crucial role/gi, "is key"], [/crucial role/gi, "key part"], [/crucial aspect/gi, "key part"], [/crucial/gi, "key"],
   [/plays an important role/gi, "matters"], [/important role/gi, "big part"],
   [/pivotal/gi, "key"], [/vibrant/gi, "lively"], [/bustling/gi, "busy"], [/nestled/gi, "tucked away"],
-  [/tapestry/gi, "mix"],
-  [/a testament to/gi, "proof of"], [/shed light on/gi, "explain"],
-  [/navigate the complexities of/gi, "handle"], [/in summary/gi, "In short"],
-  [/to summarize/gi, "In short"], [/on the other hand/gi, "But"],
-  [/as a result/gi, "That means"], [/consequently/gi, "So"], [/in light of/gi, "Given"],
+  [/rich tapestry/gi, "rich mix"], [/tapestry/gi, "mix"],
+  [/a testament to/gi, "proof of"], [/stands as a/gi, "is a"], [/serves as a/gi, "works as a"],
+  [/shed light on/gi, "explain"], [/pave the way for/gi, "open the door for"], [/pave the way/gi, "set the stage"],
+  [/foster a sense of/gi, "build"], [/navigate the complexities of/gi, "handle"],
+  [/in summary/gi, "In short"], [/to summarize/gi, "In short"],
+  [/on the other hand/gi, "But"], [/as a result/gi, "That means"],
+  [/consequently/gi, "So"], [/in light of/gi, "Given"],
   [/with that being said/gi, "Still"], [/at the end of the day/gi, "In the end"],
   [/when it comes to/gi, "For"], [/in terms of/gi, "For"], [/the fact that/gi, "that"],
   [/utilize/gi, "use"], [/utilise/gi, "use"], [/leverage/gi, "use"],
   [/facilitate/gi, "help"], [/underscore/gi, "show"], [/underscores/gi, "shows"],
+  [/spearhead/gi, "lead"], [/bolster/gi, "strengthen"], [/elevate/gi, "raise"],
   [/highlight the importance of/gi, "show why"],
   [/not only, but also/gi, "both"], [/in order to/gi, "to"],
   [/due to the fact that/gi, "because"], [/a wide range of/gi, "many"],
   [/a variety of/gi, "different"], [/cutting-edge/gi, "new"],
-  [/state-of-the-art/gi, "latest"], [/groundbreaking/gi, "big"],
-  [/revolutionize/gi, "change"], [/seamless/gi, "smooth"], [/seamlessly/gi, "smoothly"],
+  [/state-of-the-art/gi, "latest"], [/groundbreaking/gi, "major"],
+  [/revolutionize/gi, "change"], [/transformative/gi, "major"], [/paradigm shift/gi, "major shift"],
+  [/seamless/gi, "smooth"], [/seamlessly/gi, "smoothly"],
   [/empower/gi, "help"], [/foster/gi, "build"], [/fostering/gi, "building"],
   [/holistic/gi, "whole"], [/paramount/gi, "key"], [/intricate/gi, "detailed"],
   [/intricacies/gi, "details"], [/multifaceted/gi, "many-sided"],
   [/nuanced/gi, "subtle"], [/nuances/gi, "details"],
-  [/delve deeper/gi, "dig deeper"], [/let's explore/gi, "here's"],
-  [/let's dive/gi, "here's"], [/in this article/gi, "here"],
-  [/in this blog/gi, "here"], [/overall/gi, "all in all"],
-  [/ultimately/gi, "in the end"], [/firstly/gi, "first"], [/secondly/gi, "second"],
-  [/thirdly/gi, "third"], [/lastly/gi, "finally"], [/in essence/gi, "basically"],
-  [/in other words/gi, "meaning"], [/that being said/gi, "still"],
-  [/it is evident that/gi, ""], [/it is clear that/gi, ""],
-  [/significant impact/gi, "big effect"], [/game-changer/gi, "big change"],
-  [/game changer/gi, "big change"], [/unlock the potential of/gi, "get the most from"],
-  [/harness the power of/gi, "use"], [/harnessing the power of/gi, "using"], [/embark on/gi, "start"],
-  [/embarking on/gi, "starting"], [/rich tapestry/gi, "rich mix"],
-  [/a myriad of/gi, "many"], [/myriad/gi, "many"], [/plethora/gi, "lots"],
-  [/a plethora of/gi, "lots of"], [/boasts/gi, "has"], [/boast/gi, "have"],
+  [/let's explore/gi, "here's"], [/let's dive/gi, "here's"], [/deep dive/gi, "closer look"], [/dive into/gi, "look at"],
+  [/in this article/gi, "here"], [/in this blog/gi, "here"],
+  [/overall/gi, "all in all"], [/ultimately/gi, "in the end"],
+  [/firstly/gi, "first"], [/secondly/gi, "second"], [/thirdly/gi, "third"], [/lastly/gi, "finally"],
+  [/in essence/gi, "basically"], [/in other words/gi, "meaning"], [/that being said/gi, "still"],
+  [/it is evident that/gi, ""], [/it is clear that/gi, ""], [/notably,?/gi, ""],
+  [/significant impact/gi, "big effect"], [/game-changer/gi, "big change"], [/game changer/gi, "big change"],
+  [/unlock the potential of/gi, "get the most from"], [/harness the power of/gi, "use"], [/harnessing the power of/gi, "using"],
+  [/unleash/gi, "release"], [/poised to/gi, "ready to"], [/cornerstone/gi, "foundation"], [/linchpin/gi, "key piece"],
+  [/synergy/gi, "teamwork"], [/beacon/gi, "example"], [/key takeaway/gi, "main point"],
+  [/embark on/gi, "start"], [/embarking on/gi, "starting"],
+  [/a myriad of/gi, "many"], [/myriad/gi, "many"], [/a plethora of/gi, "lots of"], [/plethora/gi, "lots"],
+  [/boasts/gi, "has"], [/boast/gi, "have"],
   [/meticulous/gi, "careful"], [/meticulously/gi, "carefully"],
   [/comprehensive/gi, "thorough"], [/comprehensively/gi, "thoroughly"],
-  [/robust/gi, "solid"], [/robustly/gi, "solidly"],
+  [/robust/gi, "solid"], [/robustly/gi, "solidly"]
+];
+
+const REPLACEMENTS_EN_CONTRACTIONS = [
   [/\bit is\b/gi, "it's"], [/\bthat is\b/gi, "that's"], [/\bthere is\b/gi, "there's"],
   [/\bdo not\b/gi, "don't"], [/\bdoes not\b/gi, "doesn't"], [/\bdid not\b/gi, "didn't"],
   [/\bcannot\b/gi, "can't"], [/\bwill not\b/gi, "won't"], [/\bwould not\b/gi, "wouldn't"],
@@ -182,86 +933,146 @@ const REPLACEMENTS = [
   [/\bwas not\b/gi, "wasn't"], [/\bwere not\b/gi, "weren't"]
 ];
 
-/* ================= Chinese AI phrases ================= */
-/* [phrase, weight] — multi-char clichés count fully (1), enumeration words and
-   single buzzwords count less (0.5 / 0.4). */
-const AI_PHRASES_ZH = [
-  ["值得注意的是", 1], ["需要注意的是", 1], ["值得一提的是", 1], ["值得關注的是", 1],
-  ["值得思考的是", 1], ["值得探討的是", 1], ["總而言之", 1], ["綜上所述", 1],
-  ["總的來說", 1], ["總結來說", 1], ["整體而言", 1], ["總體而言", 1],
-  ["簡而言之", 1], ["一言以蔽之", 1], ["歸根結底", 1], ["總之", 1],
-  ["進一步", 1], ["深入探討", 1], ["深入分析", 1], ["深入研究", 1],
-  ["發揮重要作用", 1], ["具有重要意義", 1], ["具有重要影響", 1],
-  ["具有深遠影響", 1], ["產生深遠影響", 1], ["扮演重要角色", 1],
-  ["扮演著重要角色", 1], ["至關重要", 1], ["顯而易見", 1], ["不言而喻", 1],
-  ["毫無疑問", 1], ["換句話說", 1], ["換言之", 1], ["也就是說", 1],
-  ["另一方面", 1], ["與此同時", 1], ["不僅如此", 1], ["除此之外", 1],
-  ["更重要的是", 1], ["可以看出", 1], ["由此可見", 1],
-  ["不可忽視的是", 1], ["不容忽視", 1], ["不可否認的是", 1],
-  ["應該指出的是", 1], ["需要指出的是", 1], ["從長遠來看", 1],
-  ["展望未來", 1], ["值得期待", 1], ["迎來新的機遇", 1], ["面臨新的挑戰", 1],
-  ["在當今", 1], ["在現代社會", 1], ["近年來", 1], ["角度來看", 1],
-  ["層面來看", 1], ["在很大程度上", 1], ["在某種程度上", 1],
-  ["某種程度上", 1], ["從根本上說", 1], ["從根本上來講", 1],
-  ["首先", 0.5], ["其次", 0.5], ["再者", 0.5], ["此外", 0.5],
-  ["另外", 0.5], ["最後", 0.5], ["第一", 0.5], ["第二", 0.5], ["第三", 0.5],
-  ["日益", 0.4], ["逐漸", 0.4], ["顯著", 0.4], ["顯然", 0.4], ["明顯地", 0.4]
+const REPLACEMENTS_EN_STRONG = [
+  [/\bhowever,?\b/gi, "still,"], [/\btherefore,?\b/gi, "so"], [/\bthus,?\b/gi, "so"],
+  [/\bhence,?\b/gi, "so"], [/\bnevertheless,?\b/gi, "even so,"], [/\bnonetheless,?\b/gi, "still,"],
+  [/\baccordingly,?\b/gi, "so"], [/\bsubsequently,?\b/gi, "later,"],
+  [/\bin contrast,?\b/gi, "by comparison,"], [/\bconversely,?\b/gi, "on the flip side,"],
+  [/\s*—\s*/g, ", "]
 ];
 
-const CONNECTORS_ZH = ["然而", "因此", "所以", "但是", "而且", "並且", "同時", "另外", "此外", "總之", "事實上", "實際上", "換言之", "也就是說", "綜上所述", "值得注意的是"];
+/* ================= Chinese AI phrases (Traditional + Simplified) ================= */
+const AI_PHRASES_ZH = [
+  ["值得注意的是", 1], ["需要注意的是", 1], ["值得一提的是", 1],
+  ["值得關注的是", 1], ["值得关注的是", 1], ["值得思考的是", 1],
+  ["值得探討的是", 1], ["值得探讨的是", 1],
+  ["總而言之", 1], ["总而言之", 1], ["綜上所述", 1], ["综上所述", 1],
+  ["總的來說", 1], ["总的来说", 1], ["總結來說", 1], ["总结来说", 1],
+  ["整體而言", 1], ["整体而言", 1], ["總體而言", 1], ["总体而言", 1],
+  ["簡而言之", 1], ["简而言之", 1], ["一言以蔽之", 1],
+  ["歸根結底", 1], ["归根结底", 1], ["總之", 1], ["总之", 1],
+  ["進一步", 1], ["进一步", 1], ["深入探討", 1], ["深入探讨", 1],
+  ["深入分析", 1], ["深入研究", 1], ["深度解析", 1],
+  ["發揮重要作用", 1], ["发挥重要作用", 1], ["具有重要意義", 1], ["具有重要意义", 1],
+  ["具有重要影響", 1], ["具有重要影响", 1], ["具有深遠影響", 1], ["具有深远影响", 1],
+  ["產生深遠影響", 1], ["产生深远影响", 1], ["扮演重要角色", 1],
+  ["扮演著重要角色", 1], ["扮演着重要角色", 1], ["至關重要", 1], ["至关重要", 1],
+  ["顯而易見", 1], ["显而易见", 1], ["不言而喻", 1],
+  ["毫無疑問", 1], ["毫无疑问", 1], ["換句話說", 1], ["换句话说", 1],
+  ["換言之", 1], ["换言之", 1], ["也就是說", 1], ["也就是说", 1],
+  ["另一方面", 1], ["與此同時", 1], ["与此同时", 1],
+  ["不僅如此", 1], ["不仅如此", 1], ["除此之外", 1], ["更重要的是", 1],
+  ["可以看出", 1], ["由此可見", 1], ["由此可见", 1],
+  ["不可忽視的是", 1], ["不可忽视的是", 1], ["不容忽視", 1], ["不容忽视", 1],
+  ["不可否認的是", 1], ["不可否认的是", 1],
+  ["應該指出的是", 1], ["应该指出的是", 1], ["需要指出的是", 1],
+  ["從長遠來看", 1], ["从长远来看", 1], ["展望未來", 1], ["展望未来", 1],
+  ["值得期待", 1], ["迎來新的機遇", 1], ["迎来新的机遇", 1],
+  ["面臨新的挑戰", 1], ["面临新的挑战", 1], ["機遇與挑戰並存", 1], ["机遇与挑战并存", 1],
+  ["在當今", 1], ["在当今", 1], ["在現代社會", 1], ["在现代社会", 1],
+  ["近年來", 1], ["近年来", 1], ["角度來看", 1], ["角度来看", 1],
+  ["層面來看", 1], ["层面来看", 1], ["在很大程度上", 1],
+  ["在某種程度上", 1], ["在某种程度上", 1], ["某種程度上", 1], ["某种程度上", 1],
+  ["從根本上說", 1], ["从根本上说", 1], ["從根本上來講", 1], ["从根本上来讲", 1],
+  ["首先", 0.5], ["其次", 0.5], ["再者", 0.5], ["此外", 0.5],
+  ["另外", 0.5], ["最後", 0.5], ["最后", 0.5], ["第一", 0.5], ["第二", 0.5], ["第三", 0.5],
+  ["日益", 0.4], ["逐漸", 0.4], ["逐渐", 0.4], ["顯著", 0.4], ["显著", 0.4],
+  ["顯然", 0.4], ["显然", 0.4], ["明顯地", 0.4], ["明显地", 0.4]
+];
 
-/* Chinese humanizer replacements: cliché -> plainer wording. */
-const REPLACEMENTS_ZH = [
+const CONNECTORS_ZH = [
+  "然而", "因此", "所以", "但是", "而且", "並且", "并且", "同時", "同时",
+  "另外", "此外", "總之", "总之", "事實上", "事实上", "實際上", "实际上",
+  "換言之", "换言之", "也就是說", "也就是说", "綜上所述", "综上所述", "值得注意的是"
+];
+
+const REPLACEMENTS_ZH_TRAD = [
   [/值得注意的是/g, ""], [/需要注意的是/g, ""], [/值得一提的是/g, ""],
   [/值得關注的是/g, ""], [/值得思考的是/g, ""], [/值得探討的是/g, ""],
   [/總而言之/g, "總的來看"], [/綜上所述/g, ""], [/總的來說/g, "整體看"],
   [/總結來說/g, "簡單說"], [/整體而言/g, "整體看"], [/總體而言/g, "整體看"],
   [/簡而言之/g, "簡單說"], [/一言以蔽之/g, "一句話"], [/歸根結底/g, "說到底"],
-  [/總之/g, "總的來看"], [/進一步/g, "更進一步"], [/深入探討/g, "細看"],
-  [/深入分析/g, "細看"], [/深入研究/g, "細究"],
+  [/總之/g, "說白了"], [/進一步/g, "更進一步"], [/深入探討/g, "細看"],
+  [/深入分析/g, "細看"], [/深入研究/g, "細究"], [/深度解析/g, "細看"],
   [/發揮重要作用/g, "很重要"], [/具有重要意義/g, "很重要"],
   [/具有重要影響/g, "影響很大"], [/具有深遠影響/g, "影響深遠"],
   [/產生深遠影響/g, "影響深遠"], [/扮演重要角色/g, "很重要"],
   [/扮演著重要角色/g, "很重要"], [/至關重要/g, "很關鍵"],
   [/顯而易見/g, "很明顯"], [/不言而喻/g, "不用多說"], [/毫無疑問/g, "無疑"],
-  [/換句話說/g, "換個說法"], [/換言之/g, "換句話說"], [/也就是說/g, "意思就是"],
+  [/換句話說/g, "換個說法"], [/換言之/g, "換個說法"], [/也就是說/g, "意思就是"],
   [/另一方面/g, "另一邊"], [/與此同時/g, "同時"], [/不僅如此/g, "不只這樣"],
   [/除此之外/g, "另外"], [/更重要的是/g, "更關鍵的是"],
   [/可以看出/g, "看得出來"], [/由此可見/g, "所以"], [/不可忽視的是/g, "別忘了"],
   [/不容忽視/g, "不能忽略"], [/不可否認的是/g, "不可否認"],
   [/應該指出的是/g, ""], [/需要指出的是/g, ""], [/從長遠來看/g, "長期看"],
   [/展望未來/g, "未來"], [/值得期待/g, "可以期待"], [/迎來新的機遇/g, "迎來新機會"],
-  [/面臨新的挑戰/g, "面對新挑戰"], [/在當今/g, "現在"], [/在現代社會/g, "現在"],
+  [/面臨新的挑戰/g, "面對新挑戰"], [/機遇與挑戰並存/g, "有機會也有挑戰"],
+  [/在當今/g, "現在"], [/在現代社會/g, "現在"],
   [/近年來/g, "這幾年"], [/角度來看/g, "來看"], [/層面來看/g, "來看"],
   [/在很大程度上/g, "很大程度是"], [/在某種程度上/g, "某種程度是"],
   [/某種程度上/g, "某種程度是"], [/從根本上說/g, "根本上"],
   [/從根本上來講/g, "根本上"], [/日益/g, "越來越"], [/逐漸/g, "慢慢"],
   [/顯著/g, "明顯"], [/顯然/g, "明顯"], [/明顯地/g, "明顯"],
-  [/首先/g, ""], [/其次/g, ""], [/再者/g, ""], [/此外/g, ""], [/另外/g, ""],
+  [/首先/g, ""], [/其次/g, ""], [/再者/g, ""], [/此外/g, ""], [/另外/g, ""]
 ];
 
-/* ================= Text helpers ================= */
-/* Chinese detection: CJK characters are >15% of non-space characters. */
-function isChineseText(text) {
+const REPLACEMENTS_ZH_SIMP = [
+  [/值得注意的是/g, ""], [/需要注意的是/g, ""], [/值得一提的是/g, ""],
+  [/值得关注的是/g, ""], [/值得思考的是/g, ""], [/值得探讨的是/g, ""],
+  [/总而言之/g, "总的来看"], [/综上所述/g, ""], [/总的来说/g, "整体看"],
+  [/总结来说/g, "简单说"], [/整体而言/g, "整体看"], [/总体而言/g, "整体看"],
+  [/简而言之/g, "简单说"], [/一言以蔽之/g, "一句话"], [/归根结底/g, "说到底"],
+  [/总之/g, "说白了"], [/进一步/g, "更进一步"], [/深入探讨/g, "细看"],
+  [/深入分析/g, "细看"], [/深入研究/g, "细究"], [/深度解析/g, "细看"],
+  [/发挥重要作用/g, "很重要"], [/具有重要意义/g, "很重要"],
+  [/具有重要影响/g, "影响很大"], [/具有深远影响/g, "影响深远"],
+  [/产生深远影响/g, "影响深远"], [/扮演重要角色/g, "很重要"],
+  [/扮演着重要角色/g, "很重要"], [/至关重要/g, "很关键"],
+  [/显而易见/g, "很明显"], [/不言而喻/g, "不用多说"], [/毫无疑问/g, "无疑"],
+  [/换句话说/g, "换个说法"], [/换言之/g, "换个说法"], [/也就是说/g, "意思就是"],
+  [/另一方面/g, "另一边"], [/与此同时/g, "同时"], [/不仅如此/g, "不只这样"],
+  [/除此之外/g, "另外"], [/更重要的是/g, "更关键的是"],
+  [/可以看出/g, "看得出来"], [/由此可见/g, "所以"], [/不可忽视的是/g, "别忘了"],
+  [/不容忽视/g, "不能忽略"], [/不可否认的是/g, "不可否认"],
+  [/应该指出的是/g, ""], [/需要指出的是/g, ""], [/从长远来看/g, "长期看"],
+  [/展望未来/g, "未来"], [/值得期待/g, "可以期待"], [/迎来新的机遇/g, "迎来新机会"],
+  [/面临新的挑战/g, "面对新挑战"], [/机遇与挑战并存/g, "有机会也有挑战"],
+  [/在当今/g, "现在"], [/在现代社会/g, "现在"],
+  [/近年来/g, "这几年"], [/角度来看/g, "来看"], [/层面来看/g, "来看"],
+  [/在很大程度上/g, "很大程度是"], [/在某种程度上/g, "某种程度是"],
+  [/某种程度上/g, "某种程度是"], [/从根本上说/g, "根本上"],
+  [/从根本上来讲/g, "根本上"], [/日益/g, "越来越"], [/逐渐/g, "慢慢"],
+  [/显著/g, "明显"], [/显然/g, "明显"], [/明显地/g, "明显"],
+  [/首先/g, ""], [/其次/g, ""], [/再者/g, ""], [/此外/g, ""], [/另外/g, ""]
+];
+
+/* ================= Text & Language Helpers ================= */
+const TRAD_CHARS = /[體國學發機業來這點說會對時間與為個實經關顯總綜進無應該從長遠層種]/g;
+const SIMP_CHARS = /[体国学发机业来这点说会对时间与为个实经关显总综进无应该从长远层种]/g;
+
+function detectLanguage(text) {
   const nonSpace = text.replace(/\s/g, "");
-  if (!nonSpace.length) return false;
+  if (!nonSpace.length) return { zh: false, variant: "en", label: "Auto-detect" };
   const cjk = (nonSpace.match(/[\u4e00-\u9fff]/g) || []).length;
-  return cjk / nonSpace.length > 0.15;
+  const ratio = cjk / nonSpace.length;
+  if (ratio > 0.15) {
+    const tradHits = (text.match(TRAD_CHARS) || []).length;
+    const simpHits = (text.match(SIMP_CHARS) || []).length;
+    const variant = simpHits > tradHits ? "zh-Hans" : "zh-Hant";
+    return { zh: true, variant, label: variant === "zh-Hans" ? "简体中文" : "繁體中文" };
+  }
+  return { zh: false, variant: "en", label: "English" };
 }
 
-/* Tokens: each CJK character is a token; Latin words and numbers are tokens.
-   Used for counts and diversity so Chinese text is measured in characters. */
+function isChineseText(text) {
+  return detectLanguage(text).zh;
+}
+
 function tokensOf(text) {
   return text.match(/[\u4e00-\u9fff]|[A-Za-z]+(?:['-][A-Za-z]+)*|\d+(?:[.,]\d+)*/g) || [];
 }
-function wordsOf(s) { return tokensOf(s); }
 function wordCount(text) { return tokensOf(text).length; }
 
-/* Split into sentences, preserving all text. Splits after CJK terminators
-   (。！？；) and after Latin terminators (. ! ?) only when followed by
-   whitespace + a sentence-start character or end of text — so ".pptx",
-   "3.5" and "U.S.A." are not treated as sentence ends. Newlines also
-   break sentences (headings, bullets, list items). */
 function splitSentences(text) {
   const out = [];
   for (const para of text.split(/\n+/)) {
@@ -273,29 +1084,26 @@ function splitSentences(text) {
   return out.length ? out : (text.trim() ? [text.trim()] : []);
 }
 
-/* A line that looks like a heading / section marker (excluded from the
-   fragment factor, since headings are short by nature). */
-const HEADING_RE = /^(第[一二三四五六七八九十百]+[章節]|\d+(\.\d+)*\s*[.、]|[一二三四五六七八九十]+[、.]|（[一二三四五六七八九十]+）|第[一二三四五六七八九十]+[部分篇])/;
+const HEADING_RE = /^(#{1,6}\s|第[一二三四五六七八九十百]+[章節节]|\d+(\.\d+)*\s*[.、]|[一二三四五六七八九十]+[、.]|（[一二三四五六七八九十]+）|第[一二三四五六七八九十]+[部分篇])/;
 function isHeading(s) { return HEADING_RE.test(s.trim()); }
 
-function analyze(text) {
-  const zh = isChineseText(text);
-  const sentences = splitSentences(text).map(s => s.trim()).filter(Boolean);
-  const tokens = tokensOf(text);
-  const total = tokens.length;
-  const lower = " " + text.toLowerCase().replace(/\s+/g, " ") + " ";
+function escapeHtml(str) {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 
-  // 1. AI phrase density — longest phrases first, consume matches so a long
-  // cliché is not also counted via its shorter sub-phrases. Multi-word
-  // clichés count fully; single buzzwords count less (0.4).
+function escapeRe(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/* ================= Analysis Engine ================= */
+function findPhrasesInText(text, zh) {
   const found = {};
   let effHits = 0;
   if (zh) {
     let consumed = " " + text.replace(/\s+/g, " ") + " ";
     const sorted = AI_PHRASES_ZH.slice().sort((a, b) => b[0].length - a[0].length);
     sorted.forEach(([p, w]) => {
-      const esc = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const re = new RegExp(esc, "g");
+      const re = new RegExp(escapeRe(p), "g");
       let m, count = 0;
       while ((m = re.exec(consumed)) !== null) {
         count++;
@@ -306,10 +1114,9 @@ function analyze(text) {
     });
   } else {
     let consumed = " " + text.toLowerCase().replace(/\s+/g, " ") + " ";
-    const sortedPhrases = AI_PHRASES.slice().sort((a, b) => b.length - a.length);
-    sortedPhrases.forEach(p => {
-      const esc = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const re = new RegExp("\\b" + esc + "\\b", "gi");
+    const sorted = AI_PHRASES.slice().sort((a, b) => b.length - a.length);
+    sorted.forEach(p => {
+      const re = new RegExp("\\b" + escapeRe(p) + "\\b", "gi");
       let m, count = 0;
       while ((m = re.exec(consumed)) !== null) {
         count++;
@@ -318,25 +1125,35 @@ function analyze(text) {
       }
       if (count) {
         found[p] = count;
-        effHits += count * (p.includes(" ") ? 1 : 0.4);
+        effHits += count * (p.includes(" ") ? 1 : 0.45);
       }
     });
   }
+  return { found, effHits };
+}
+
+function analyze(text) {
+  const lang = detectLanguage(text);
+  const zh = lang.zh;
+  const sentences = splitSentences(text).map(s => s.trim()).filter(Boolean);
+  const tokens = tokensOf(text);
+  const total = tokens.length;
+  const lower = " " + text.toLowerCase().replace(/\s+/g, " ") + " ";
+
+  // 1. AI phrase density
+  const { found, effHits } = findPhrasesInText(text, zh);
   const phraseHits = Object.values(found).reduce((a, b) => a + b, 0);
-  const phraseDensity = total ? effHits / total * 1000 : 0; // weighted hits per 1000 tokens
+  const phraseDensity = total ? effHits / total * 1000 : 0;
   const phraseScore = Math.min(100, phraseDensity * 3.5);
 
-  // 2. Burstiness: coefficient of variation of sentence lengths (in tokens)
+  // 2. Sentence burstiness (CV of token lengths)
   const lens = sentences.map(s => tokensOf(s).length).filter(n => n > 0);
   const mean = lens.length ? lens.reduce((a, b) => a + b, 0) / lens.length : 0;
   const sd = lens.length > 1 ? Math.sqrt(lens.reduce((a, n) => a + (n - mean) ** 2, 0) / lens.length) : 0;
   const cv = mean ? sd / mean : 0;
-  // Human writing usually CV > 0.5; uniform AI text often < 0.4
   const burstScore = Math.max(0, Math.min(100, (0.55 - cv) / 0.55 * 100));
 
-  // 3. Lexical diversity. English: word type-token ratio. Chinese: bigram
-  // (2-character) type-token ratio — single-character TTR is meaningless
-  // in Chinese because common characters repeat everywhere.
+  // 3. Vocabulary diversity
   let ttr = 0, diversityScore = 0, diversityDetail = "";
   if (zh) {
     const cjk = text.replace(/[^\u4e00-\u9fff]/g, "");
@@ -352,68 +1169,164 @@ function analyze(text) {
     diversityDetail = Math.round(ttr * 100) + "% unique words";
   }
 
-  // 4. Repetitive sentence starters (capped at 100 — a starter share above
-  // the threshold must not inflate the total past 100).
-  // English: first word. Chinese: first Latin word, else first 2 characters.
+  // 4. Repetitive sentence starters
   const starters = sentences.map(s => {
-    const m = s.match(/^[A-Za-z]+/);
+    const clean = s.replace(/^[-*•\d.)\s]+/, "");
+    const m = clean.match(/^[A-Za-z]+/);
     if (m) return m[0].toLowerCase();
-    const c = s.match(/^[\u4e00-\u9fff]{1,2}/);
+    const c = clean.match(/^[\u4e00-\u9fff]{1,2}/);
     return c ? c[0] : "";
   }).filter(Boolean);
   const starterCounts = {};
   starters.forEach(s => starterCounts[s] = (starterCounts[s] || 0) + 1);
   const topStarter = starters.length ? Math.max(...Object.values(starterCounts)) / starters.length : 0;
+  const topStarterWord = Object.entries(starterCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
   const starterScore = Math.min(100, Math.round(Math.max(0, (topStarter - 0.15) / 0.35 * 100)));
 
   // 5. Formal connector overuse
-  const connectors = zh ? CONNECTORS_ZH : ["however", "therefore", "thus", "hence", "nevertheless", "nonetheless", "accordingly", "in contrast", "conversely", "subsequently"];
+  const connectors = zh
+    ? CONNECTORS_ZH
+    : ["however", "therefore", "thus", "hence", "nevertheless", "nonetheless", "accordingly", "in contrast", "conversely", "subsequently"];
   let connHits = 0;
   if (zh) {
-    connectors.forEach(c => { const m = text.match(new RegExp(c, "g")); if (m) connHits += m.length; });
+    connectors.forEach(c => { const m = text.match(new RegExp(escapeRe(c), "g")); if (m) connHits += m.length; });
   } else {
-    connectors.forEach(c => { const m = lower.match(new RegExp("\\b" + c + "\\b", "g")); if (m) connHits += m.length; });
+    connectors.forEach(c => { const m = lower.match(new RegExp("\\b" + escapeRe(c) + "\\b", "g")); if (m) connHits += m.length; });
   }
-  const connDensity = total ? connHits / total * 1000 : 0;
-  // Count-based: a couple of connectors is normal; overuse is the signal.
   const connScore = Math.min(100, Math.max(0, connHits - 2) * 20);
 
-  // 6. Short fragments — sentences that are just a noun phrase, no verb,
-  // typical of AI-generated outlines and bullet dumps. Headings excluded.
-  // English: < 4 words. Chinese: < 10 characters.
+  // 6. Punctuation & formatting tells (em-dashes, bold-lead bullets, excessive colons)
+  const emDashes = (text.match(/—{1,2}|--/g) || []).length;
+  const boldLeadBullets = (text.match(/^\s*[-*•]\s*\*\*[^*]+\*\*\s*[:：]/gm) || []).length;
+  const colonBullets = (text.match(/^\s*[-*•\d.)]+\s*[^:\n]{2,28}[:：]\s/gm) || []).length;
+  const fmtSignals = emDashes * 1.2 + boldLeadBullets * 3 + Math.max(0, colonBullets - 2) * 1.5;
+  const fmtDensity = sentences.length ? fmtSignals / sentences.length : 0;
+  const fmtScore = Math.min(100, Math.round(fmtDensity * 95));
+  const fmtParts = [];
+  if (emDashes) fmtParts.push(emDashes + " em-dash" + (emDashes === 1 ? "" : "es"));
+  if (boldLeadBullets) fmtParts.push(boldLeadBullets + " bold-lead bullet" + (boldLeadBullets === 1 ? "" : "s"));
+  else if (colonBullets > 2) fmtParts.push(colonBullets + " label:list items");
+  const fmtDetail = fmtParts.length ? fmtParts.join(", ") : "natural punctuation";
+
+  // 7. Passive & hedging density
+  let hedgeHits = 0;
+  if (zh) {
+    const zhHedges = /可能|往往|通常|一般來說|一般来说|在一定程度上|某種程度上|某种程度上|被認為|被认为|被視為|被视为/g;
+    hedgeHits = (text.match(zhHedges) || []).length;
+  } else {
+    const enPassive = /\b(?:is|are|was|were|be|been|being)\s+[a-z]+(?:ed|en)\b/gi;
+    const enHedges = /\b(?:may|might|could potentially|tends to|often|generally|typically|arguably|essentially)\b/gi;
+    hedgeHits = (text.match(enPassive) || []).length + (text.match(enHedges) || []).length;
+  }
+  const hedgePerSent = sentences.length ? hedgeHits / sentences.length : 0;
+  const hedgeScore = Math.min(100, Math.round(Math.max(0, hedgePerSent - 0.2) * 110));
+
+  // 8. Short fragments (excluding headings)
   const nonHead = sentences.filter(s => !isHeading(s));
   const fragThresh = zh ? 10 : 4;
   const fragShare = nonHead.length ? nonHead.filter(s => tokensOf(s).length < fragThresh).length / nonHead.length : 0;
   const fragScore = Math.min(100, Math.max(0, (fragShare - 0.10) / 0.45 * 100));
 
   const weights = zh
-    ? { phrase: 0.30, burst: 0.15, diversity: 0.10, starter: 0.15, conn: 0.05, frag: 0.25 }
-    : { phrase: 0.30, burst: 0.20, diversity: 0.15, starter: 0.15, conn: 0.10, frag: 0.10 };
+    ? { phrase: 0.26, burst: 0.14, diversity: 0.10, starter: 0.12, conn: 0.06, fmt: 0.08, hedge: 0.06, frag: 0.18 }
+    : { phrase: 0.26, burst: 0.18, diversity: 0.13, starter: 0.12, conn: 0.08, fmt: 0.08, hedge: 0.07, frag: 0.08 };
+
   const factors = [
     { name: "AI cliché phrases", score: Math.round(phraseScore), weight: weights.phrase, detail: phraseHits + " hit" + (phraseHits === 1 ? "" : "s") },
-    { name: "Sentence burstiness", score: Math.round(burstScore), weight: weights.burst, detail: "length varies " + (cv < 0.4 ? "very little" : cv < 0.55 ? "a bit" : "naturally") },
+    { name: "Sentence burstiness", score: Math.round(burstScore), weight: weights.burst, detail: "length varies " + (cv < 0.4 ? "very little" : cv < 0.55 ? "moderately" : "naturally") + " (CV " + cv.toFixed(2) + ")" },
     { name: "Vocabulary diversity", score: Math.round(diversityScore), weight: weights.diversity, detail: diversityDetail },
-    { name: "Repetitive sentence starters", score: starterScore, weight: weights.starter, detail: "top starter opens " + Math.round(topStarter * 100) + "% of sentences" },
+    { name: "Repetitive starters", score: starterScore, weight: weights.starter, detail: topStarterWord ? "“" + topStarterWord + "” opens " + Math.round(topStarter * 100) + "% of sentences" : "varied openings" },
     { name: "Formal connectors", score: Math.round(connScore), weight: weights.conn, detail: connHits + " formal connector" + (connHits === 1 ? "" : "s") },
-    { name: "Short fragments", score: Math.round(fragScore), weight: weights.frag, detail: Math.round(fragShare * 100) + "% of sentences are very short fragments" }
+    { name: "Formatting & em-dashes", score: fmtScore, weight: weights.fmt, detail: fmtDetail },
+    { name: "Passive & hedging tone", score: hedgeScore, weight: weights.hedge, detail: hedgeHits + " passive/hedging cue" + (hedgeHits === 1 ? "" : "s") },
+    { name: "Short fragments", score: Math.round(fragScore), weight: weights.frag, detail: Math.round(fragShare * 100) + "% very short fragments" }
   ];
-  const totalScore = Math.round(factors.reduce((a, f) => a + f.score * f.weight, 0));
-  return { score: totalScore, factors, found, phraseHits, sentences: sentences.length, words: total, zh };
+
+  // Per-sentence scoring for heatmap & rhythm chart
+  const sentenceDetails = sentences.map((s, idx) => {
+    const len = tokensOf(s).length;
+    const sPhrases = findPhrasesInText(s, zh);
+    const sFoundList = Object.keys(sPhrases.found);
+    let sScore = 0;
+    const reasons = [];
+
+    if (sFoundList.length) {
+      sScore += Math.min(60, sPhrases.effHits * 34);
+      reasons.push("AI cliché" + (sFoundList.length > 1 ? "s" : "") + ": " + sFoundList.map(p => "“" + p + "”").join(", "));
+    }
+
+    // Formal connectors in sentence
+    const sLower = " " + s.toLowerCase() + " ";
+    const sConns = connectors.filter(c => zh ? s.includes(c) : new RegExp("\\b" + escapeRe(c) + "\\b", "i").test(sLower));
+    if (sConns.length) {
+      sScore += Math.min(25, sConns.length * 16);
+      reasons.push("Formal connector: " + sConns.map(c => "“" + c + "”").join(", "));
+    }
+
+    // Uniform length relative to document mean
+    if (mean > 0 && Math.abs(len - mean) / mean < 0.14 && cv < 0.42 && sentences.length >= 4) {
+      sScore += 18;
+      reasons.push("Uniform length (" + len + (zh ? " 字" : " words") + ", close to avg " + Math.round(mean) + ")");
+    }
+
+    // Repetitive starter
+    const clean = s.replace(/^[-*•\d.)\s]+/, "");
+    const st = (clean.match(/^[A-Za-z]+/)?.[0]?.toLowerCase()) || (clean.match(/^[\u4e00-\u9fff]{1,2}/)?.[0]) || "";
+    if (st && st === topStarterWord && topStarter > 0.22 && starterCounts[st] >= 3) {
+      sScore += 15;
+      reasons.push("Repetitive sentence opener: “" + st + "”");
+    }
+
+    // Em-dash / bold-lead bullet
+    if (/—{1,2}|--/.test(s)) {
+      sScore += 12;
+      reasons.push("Contains em-dash phrasing");
+    }
+    if (/^\s*[-*•]\s*\*\*[^*]+\*\*\s*[:：]/.test(s)) {
+      sScore += 22;
+      reasons.push("AI-style bold-lead bullet format");
+    }
+
+    // Short fragment (non-heading)
+    if (!isHeading(s) && len < fragThresh && fragShare > 0.25) {
+      sScore += 18;
+      reasons.push("Very short outline fragment (" + len + (zh ? " 字" : " words") + ")");
+    }
+
+    sScore = Math.min(100, Math.round(sScore));
+    return { index: idx, text: s, len, score: sScore, reasons, phrases: sFoundList };
+  });
+
+  const weightedScore = factors.reduce((a, f) => a + f.score * f.weight, 0);
+  const flaggedSentences = sentenceDetails.filter(s => s.score >= 45).length;
+  const flaggedRatio = sentences.length ? flaggedSentences / sentences.length : 0;
+  const peakSignal = Math.max(phraseScore, burstScore * 0.8, fragScore * 0.8);
+  const totalScore = Math.min(100, Math.round(weightedScore * 0.6 + flaggedRatio * 35 + peakSignal * 0.22));
+
+  return {
+    score: totalScore,
+    factors,
+    found,
+    phraseHits,
+    sentences: sentences.length,
+    sentenceDetails,
+    flaggedSentences,
+    words: total,
+    avgLen: mean,
+    cv,
+    lang,
+    zh
+  };
 }
 
 function verdictFor(score) {
-  if (score < 25) return ["Likely human-written", "Reads naturally — varied sentences, few AI tells."];
-  if (score < 50) return ["Mixed — mostly human, some AI-style passages", "A few patterns look machine-like. Humanizing the flagged phrases should help."];
-  if (score < 75) return ["Likely AI-generated", "Strong AI signals: repetitive phrasing and uniform structure."];
-  return ["Very likely AI-generated", "Reads like raw AI output. Humanize it before publishing."];
+  if (score < 25) return ["Likely human-written", "Reads naturally — varied sentence rhythm and minimal AI tells."];
+  if (score < 50) return ["Mixed — mostly human, some AI-style passages", "A few phrases or uniform patterns stand out. Review the highlighted sentences below."];
+  if (score < 75) return ["Likely AI-generated", "Noticeable AI signals including cliché phrasing and uniform pacing."];
+  return ["Very likely AI-generated", "Strong machine-like phrasing and structure across the document. Consider humanizing before publishing."];
 }
 
-/* ================= Humanizer ================= */
-/* Split one long sentence into two. Only splits that keep both halves as real
-   sentences: independent clauses joined by and/but/so or ";", a bare "that"
-   clause, or a plain comma where neither half is a fragment.
-   Chinese: split at ，+ conjunction （而且/但是/所以/因此/並且/同時/另外/此外/然而）
-   or ；, and end the first half with 。 (no capitalization in Chinese). */
+/* ================= Humanizer Engine ================= */
 const BAD_SPLIT_FIRST = /^(on top of|in the end|in addition|for example|in fact|as a result|that means|what's more|plus|and|but|so|in short|all in all|first|second|third|finally|however|therefore|thus|moreover|furthermore|additionally|overall|ultimately)\b/i;
 const BAD_SPLIT_SECOND = /^(allowing|including|using|based|resulting|leading|making|providing|offering|enabling|helping|giving|leaving|following|according|despite|although|though|because|since|if|when|while|as|which|that|who|whom|whose)\b/i;
 
@@ -430,17 +1343,14 @@ function splitSentence(s, zh) {
       const b = list[0];
       return [b.first.replace(/[。；]$/, "") + "。", b.second];
     };
-    // 1. ，+ conjunction — keep the conjunction at the start of the second half
     let list = [], m;
-    const re1 = /，\s*(而且|但是|所以|因此|並且|同時|另外|此外|然而|不過|可是)\s*/g;
+    const re1 = /，\s*(而且|但是|所以|因此|並且|并且|同時|同时|另外|此外|然而|不過|不过|可是)\s*/g;
     while ((m = re1.exec(s)) !== null) {
       const c = tryZh(s.slice(0, m.index), m[1] + s.slice(m.index + m[0].length));
       if (c) list.push(c);
     }
     let r = pickZh(list);
     if (r) return r;
-    // 2. ； — no plain-， split: a Chinese comma clause usually cannot stand
-    // alone as a sentence （而是…、逐步… would become fragments).
     list = [];
     const re2 = /；\s*/g;
     while ((m = re2.exec(s)) !== null) {
@@ -462,7 +1372,6 @@ function splitSentence(s, zh) {
     const b = list[0];
     return [b.first.replace(/[.!?]$/, "") + ".", cap(b.second)];
   };
-  // 1. ", and" / ", but" / ", so" / ";"
   let list = [], m;
   const re1 = /,\s*(and|but|so)\s+|;\s+/g;
   while ((m = re1.exec(s)) !== null) {
@@ -471,7 +1380,6 @@ function splitSentence(s, zh) {
   }
   let r = pick(list);
   if (r) return r;
-  // 2. bare " that " — second half starts with the demonstrative "That"
   list = [];
   const re2 = /\s+that\s+/g;
   while ((m = re2.exec(s)) !== null) {
@@ -480,7 +1388,6 @@ function splitSentence(s, zh) {
   }
   r = pick(list);
   if (r) return r;
-  // 3. plain comma
   list = [];
   const re3 = /,\s+/g;
   while ((m = re3.exec(s)) !== null) {
@@ -490,7 +1397,6 @@ function splitSentence(s, zh) {
   return pick(list);
 }
 
-/* Burstiness = coefficient of variation of sentence token counts. */
 function burstinessCV(sents) {
   const ls = sents.map(s => tokensOf(s).length).filter(n => n > 0);
   if (ls.length < 2) return 0;
@@ -499,17 +1405,14 @@ function burstinessCV(sents) {
   return mean ? sd / mean : 0;
 }
 
-/* Split the longest sentences until their lengths vary like human writing
-   (CV >= 0.55). Splitting (not merging) is what creates real variance.
-   Chinese thresholds are in characters (longer units than English words). */
-function varyLengths(sents, zh) {
+function varyLengths(sents, zh, targetCV = 0.55) {
   const arr = sents.slice();
-  const minSplit = zh ? 30 : 12;
+  const minSplit = zh ? 28 : 12;
   let guard = 0;
-  while (burstinessCV(arr) < 0.55 && guard++ < 20) {
+  while (burstinessCV(arr) < targetCV && guard++ < 22) {
     const ls = arr.map(s => tokensOf(s).length);
     const maxI = ls.indexOf(Math.max(...ls));
-    if (ls[maxI] < minSplit) break; // nothing long enough to split usefully
+    if (ls[maxI] < minSplit) break;
     const sp = splitSentence(arr[maxI], zh);
     if (sp) { arr.splice(maxI, 1, ...sp); continue; }
     break;
@@ -517,62 +1420,84 @@ function varyLengths(sents, zh) {
   return arr;
 }
 
-function humanize(text) {
-  const zh = isChineseText(text);
+function humanize(text, mode = "balanced") {
+  const lang = detectLanguage(text);
+  const zh = lang.zh;
   let out = text;
-  const reps = zh ? REPLACEMENTS_ZH : REPLACEMENTS;
-  reps.forEach(([re, rep]) => { out = out.replace(re, rep); });
+
   if (zh) {
-    // Chinese: work on the whole text as a sequence of lines so adjacent
-    // short fragments (an outline's bullets) can be merged into flowing
-    // sentences. Headings and long lines are left in place.
-    const lines = out.split(/\n+/).map(l => l.trim()).filter(Boolean);
-    const merged = [];
-    let i = 0;
-    while (i < lines.length) {
-      const line = lines[i];
-      if (isHeading(line) || tokensOf(line).length >= 12) {
-        merged.push(line);
-        i++;
-      } else {
-        const group = [line.replace(/[。；]$/, "")];
-        let j = i + 1;
-        while (j < lines.length && group.length < 3 && !isHeading(lines[j]) && tokensOf(lines[j]).length < 12) {
-          group.push(lines[j].replace(/[。；]$/, ""));
-          j++;
-        }
-        merged.push(group.length >= 2 ? group.join("、") + "。" : line);
-        i = j;
-      }
+    const reps = lang.variant === "zh-Hans"
+      ? [...REPLACEMENTS_ZH_SIMP, ...REPLACEMENTS_ZH_TRAD]
+      : [...REPLACEMENTS_ZH_TRAD, ...REPLACEMENTS_ZH_SIMP];
+    reps.forEach(([re, rep]) => { out = out.replace(re, rep); });
+
+    if (mode === "strong") {
+      out = out.replace(/——/g, "，").replace(/然而，?/g, "不過，").replace(/因此，?/g, "所以，");
     }
-    // Split long lines for burstiness
-    const final = merged.map(line => {
-      if (tokensOf(line).length >= 30) {
-        const sents = splitSentences(line).map(s => s.trim()).filter(Boolean);
-        return varyLengths(sents, true).join("");
+
+    if (mode !== "light") {
+      const lines = out.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      const merged = [];
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (isHeading(line) || tokensOf(line).length >= 12) {
+          merged.push(line);
+          i++;
+        } else {
+          const group = [line.replace(/[。；]$/, "")];
+          let j = i + 1;
+          while (j < lines.length && group.length < 3 && !isHeading(lines[j]) && tokensOf(lines[j]).length < 12) {
+            group.push(lines[j].replace(/[。；]$/, ""));
+            j++;
+          }
+          merged.push(group.length >= 2 ? group.join("、") + "。" : line);
+          i = j;
+        }
       }
-      return line;
-    });
-    out = final.join("\n");
-    // Drop stray commas left by deleted phrases, collapse spaces
+      const targetCV = mode === "strong" ? 0.62 : 0.55;
+      const final = merged.map(line => {
+        if (tokensOf(line).length >= 28) {
+          const sents = splitSentences(line).map(s => s.trim()).filter(Boolean);
+          return varyLengths(sents, true, targetCV).join("");
+        }
+        return line;
+      });
+      out = final.join("\n");
+    }
+
     out = out.replace(/([。！？；\n]|^)\s*，/g, "$1").replace(/，\s*，/g, "，")
       .replace(/。\s*，/g, "。").replace(/，\s*。/g, "。").replace(/、\s*。/g, "。")
       .replace(/ {2,}/g, " ").replace(/\n{3,}/g, "\n\n");
     return out.trim();
   }
-  // English: trim filler openers left behind
+
+  // English
+  REPLACEMENTS_EN_CORE.forEach(([re, rep]) => { out = out.replace(re, rep); });
+  if (mode !== "light") {
+    REPLACEMENTS_EN_CONTRACTIONS.forEach(([re, rep]) => { out = out.replace(re, rep); });
+  }
+  if (mode === "strong") {
+    REPLACEMENTS_EN_STRONG.forEach(([re, rep]) => { out = out.replace(re, rep); });
+    // Soften bold-lead bullet markdown into plain bullets
+    out = out.replace(/^(\s*[-*•]\s*)\*\*([^*]+)\*\*\s*:\s*/gm, "$1$2 — ");
+  }
+
   out = out.replace(/^\s*(note that|so,?)\s+/gim, "");
-  // Process paragraph by paragraph so line breaks and structure survive.
-  const paras = out.split(/\n+/);
-  const done = paras.map(para => {
-    const t = para.trim();
-    if (!t) return "";
-    let sents = splitSentences(t).map(s => s.trim()).filter(Boolean);
-    sents = varyLengths(sents, false);
-    return sents.join(" ");
-  });
-  out = done.filter(Boolean).join("\n\n");
-  // Clean up stray punctuation FIRST, then re-capitalize sentence starts
+
+  if (mode !== "light") {
+    const targetCV = mode === "strong" ? 0.62 : 0.55;
+    const paras = out.split(/\n+/);
+    const done = paras.map(para => {
+      const t = para.trim();
+      if (!t) return "";
+      let sents = splitSentences(t).map(s => s.trim()).filter(Boolean);
+      sents = varyLengths(sents, false, targetCV);
+      return sents.join(" ");
+    });
+    out = done.filter(Boolean).join("\n\n");
+  }
+
   out = out.replace(/ {2,}/g, " ").replace(/\s+([,.!?])/g, "$1").replace(/\. \./g, ".");
   out = out.replace(/([.!?])\s*,/g, "$1").replace(/,\s*,/g, ",").replace(/\s+,/g, ",");
   out = out.replace(/([.!?]\s+)([a-z])/g, (m, p, c) => p + c.toUpperCase());
@@ -581,152 +1506,541 @@ function humanize(text) {
   return out.trim();
 }
 
-/* Humanize repeatedly (up to 3 passes) and keep the lowest-scoring version. */
-function humanizeBest(text) {
-  let best = humanize(text);
+function humanizeBest(text, mode = "balanced") {
+  const orig = analyze(text);
+  const passes = mode === "light" ? 1 : mode === "strong" ? 3 : 2;
+  let best = humanize(text, mode);
   let bestScore = analyze(best).score;
-  for (let i = 0; i < 2 && bestScore > 12; i++) {
-    const next = humanize(best);
+  for (let i = 1; i < passes && bestScore > 10; i++) {
+    const next = humanize(best, mode);
     const s = analyze(next).score;
     if (s < bestScore) { best = next; bestScore = s; }
     else break;
   }
+  if (orig.phraseHits === 0 && bestScore > orig.score) {
+    return { text, score: orig.score };
+  }
   return { text: best, score: bestScore };
 }
 
-/* ================= UI wiring ================= */
-const $ = id => document.getElementById(id);
-const inputText = $("inputText"), analyzeBtn = $("analyzeBtn"), wordCountEl = $("wordCount");
-
-function refreshCount() {
-  const text = inputText.value;
-  const zh = isChineseText(text);
-  const n = wordCount(text);
-  wordCountEl.textContent = zh ? n + " 字" : n + " word" + (n === 1 ? "" : "s");
-  // English needs 20+ words; Chinese needs 100+ characters to analyze reliably
-  const need = zh ? 100 : 20;
-  analyzeBtn.disabled = n < need;
-  analyzeBtn.textContent = n < need ? "Analyze (need " + (zh ? "100+ 字" : "20+ words") + ")" : "Analyze";
+/* ================= Simple Word/Token Diff ================= */
+function computeDiff(oldText, newText, zh) {
+  const tokRe = zh
+    ? /[\u4e00-\u9fff]|[^\u4e00-\u9fff\s]+|\s+/g
+    : /[A-Za-z0-9'’-]+|\s+|[^\w\s]+/g;
+  const a = oldText.match(tokRe) || [];
+  const b = newText.match(tokRe) || [];
+  // Guard for very long documents: fall back to sentence-level diff
+  if (a.length * b.length > 350000) {
+    const sa = splitSentences(oldText), sb = splitSentences(newText);
+    const setB = new Set(sb), setA = new Set(sa);
+    const out = [];
+    sa.forEach(s => { if (!setB.has(s)) out.push({ type: "del", val: s + " " }); });
+    sb.forEach(s => { out.push({ type: setA.has(s) ? "eq" : "ins", val: s + " " }); });
+    return out;
+  }
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const ops = [];
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { ops.push({ type: "eq", val: a[i++] }); j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ type: "del", val: a[i++] }); }
+    else { ops.push({ type: "ins", val: b[j++] }); }
+  }
+  while (i < m) ops.push({ type: "del", val: a[i++] });
+  while (j < n) ops.push({ type: "ins", val: b[j++] });
+  // Coalesce adjacent ops of same type
+  const merged = [];
+  for (const op of ops) {
+    if (merged.length && merged[merged.length - 1].type === op.type) {
+      merged[merged.length - 1].val += op.val;
+    } else {
+      merged.push({ ...op });
+    }
+  }
+  return merged;
 }
-inputText.addEventListener("input", refreshCount);
 
+/* ================= UI Wiring ================= */
+const $ = id => document.getElementById(id);
+const inputText = $("inputText");
+const analyzeBtn = $("analyzeBtn");
+const wordCountEl = $("wordCount");
+const sentCountEl = $("sentCount");
+const readTimeEl = $("readTime");
+const langBadgeEl = $("langBadge");
+
+let currentAnalysis = null;
+let lastText = "";
+let activePhraseFilter = null;
+let humanizerMode = "balanced";
+let humanizedBeforeScore = null;
+
+function refreshStats() {
+  const text = inputText.value;
+  const lang = detectLanguage(text);
+  const n = wordCount(text);
+  const sents = text.trim() ? splitSentences(text).length : 0;
+  const wpm = lang.zh ? 350 : 220;
+  const mins = n ? Math.max(1, Math.round(n / wpm)) : 0;
+
+  wordCountEl.textContent = lang.zh ? n.toLocaleString() + " 字" : n.toLocaleString() + " word" + (n === 1 ? "" : "s");
+  sentCountEl.textContent = sents + " sentence" + (sents === 1 ? "" : "s");
+  readTimeEl.textContent = mins ? "~" + mins + " min read" : "~0 min read";
+  langBadgeEl.textContent = text.trim() ? lang.label : "Auto-detect";
+
+  const need = lang.zh ? 60 : 20;
+  analyzeBtn.disabled = n < need;
+  analyzeBtn.innerHTML = n < need
+    ? "Analyze (need " + (lang.zh ? "60+ 字" : "20+ words") + ")"
+    : 'Analyze <span class="kbd-hint">⌘↵</span>';
+}
+
+inputText.addEventListener("input", refreshStats);
+inputText.addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !analyzeBtn.disabled) {
+    e.preventDefault();
+    runAnalyze();
+  }
+});
+
+/* Drag & Drop / File reading (TXT, MD, DOCX, PDF) */
 const dropZone = $("dropZone"), fileInput = $("fileInput");
 dropZone.addEventListener("click", () => fileInput.click());
-["dragover", "dragenter"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add("border-sky-400"); }));
-["dragleave", "drop"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove("border-sky-400"); }));
+dropZone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
+["dragover", "dragenter"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add("drag-over"); }));
+["dragleave", "drop"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove("drag-over"); }));
 dropZone.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
 fileInput.addEventListener("change", () => { if (fileInput.files[0]) readFile(fileInput.files[0]); });
 
 async function readFile(file) {
   const nameEl = $("fileName");
-  nameEl.classList.remove("hidden");
+  nameEl.classList.remove("hidden", "error");
+  const lowerName = file.name.toLowerCase();
   try {
     let text = "";
-    if (file.name.toLowerCase().endsWith(".docx")) {
-      nameEl.textContent = "Reading " + file.name + " …";
+    if (lowerName.endsWith(".docx")) {
+      nameEl.textContent = "Reading DOCX: " + file.name + " …";
       const buf = await file.arrayBuffer();
       const res = await mammoth.extractRawText({ arrayBuffer: buf });
       text = res.value;
+    } else if (lowerName.endsWith(".pdf")) {
+      if (typeof pdfjsLib === "undefined") throw new Error("PDF reader failed to load");
+      nameEl.textContent = "Extracting PDF text: " + file.name + " …";
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      const pages = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        pages.push(content.items.map(it => it.str).join(" "));
+      }
+      text = pages.join("\n\n");
     } else {
       text = await file.text();
     }
-    inputText.value = text;
-    nameEl.textContent = "Loaded: " + file.name + " (" + wordCount(text).toLocaleString() + " words)";
-    refreshCount();
+    inputText.value = text.trim();
+    const lang = detectLanguage(inputText.value);
+    const cnt = wordCount(inputText.value);
+    nameEl.textContent = "Loaded: " + file.name + " (" + cnt.toLocaleString() + (lang.zh ? " 字" : " words") + ")";
+    refreshStats();
   } catch (err) {
-    nameEl.textContent = "Could not read " + file.name + " — try a .txt or .md file, or paste the text.";
+    nameEl.classList.add("error");
+    nameEl.textContent = "Could not read " + file.name + " — try a .txt, .md, .docx, or text-based .pdf file.";
   }
 }
 
 $("clearBtn").addEventListener("click", () => {
-  inputText.value = ""; $("fileName").classList.add("hidden");
-  $("results").classList.add("hidden"); $("humanizer").classList.add("hidden");
-  refreshCount();
+  inputText.value = "";
+  fileInput.value = "";
+  $("fileName").classList.add("hidden");
+  $("results").classList.add("hidden");
+  $("humanizer").classList.add("hidden");
+  currentAnalysis = null;
+  activePhraseFilter = null;
+  refreshStats();
 });
 
-$("sampleBtn").addEventListener("click", () => {
-  inputText.value = "In today's fast-paced world, it is important to note that artificial intelligence plays a crucial role in the ever-evolving landscape of modern business. Furthermore, organizations leverage cutting-edge technology to facilitate seamless operations. Moreover, it is worth noting that a comprehensive approach underscores the significance of robust systems. In conclusion, it is evident that AI is a game-changer. Additionally, the tapestry of innovation continues to expand. As a result, companies must navigate the complexities of this multifaceted environment. Ultimately, harnessing the power of AI will revolutionize the way we work.";
-  refreshCount();
+$("sampleEnBtn").addEventListener("click", () => {
+  inputText.value = "In today's fast-paced world, it is important to note that artificial intelligence plays a crucial role in the ever-evolving landscape of modern business. Furthermore, organizations leverage cutting-edge technology to facilitate seamless operations — ultimately unlocking new efficiencies across teams. Moreover, it is worth noting that a comprehensive approach underscores the significance of robust systems. In conclusion, it is evident that AI is a game-changer. Additionally, the rich tapestry of innovation continues to expand. As a result, companies must navigate the complexities of this multifaceted environment. Ultimately, harnessing the power of AI will revolutionize the way we work.";
+  refreshStats();
+  runAnalyze();
 });
 
-let lastScore = null, lastText = "";
+$("sampleZhBtn").addEventListener("click", () => {
+  inputText.value = "在當今快速發展的現代社會中，值得注意的是，人工智慧在各個領域都扮演著重要角色。首先，企業透過深入分析數據來進一步提升營運效率，這對長期競爭力至關重要。其次，與此同時，數位轉型也面臨新的挑戰，組織必須在很大程度上調整內部流程。此外，不僅如此，跨部門協作同樣發揮重要作用，從長遠來看將產生深遠影響。總而言之，綜上所述，展望未來，人工智慧的應用值得期待，顯而易見地將為產業迎來新的機遇。";
+  refreshStats();
+  runAnalyze();
+});
 
+/* Tabs */
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+    $("tab-" + btn.dataset.tab).classList.remove("hidden");
+  });
+});
+
+/* Render Annotated Document */
+function highlightPhrasesInSentence(sentenceText, phrases, zh, focusedPhrase) {
+  if (!phrases.length) return escapeHtml(sentenceText);
+  const sorted = phrases.slice().sort((a, b) => b.length - a.length);
+  const pattern = sorted.map(p => zh ? escapeRe(p) : "\\b" + escapeRe(p) + "\\b").join("|");
+  const re = new RegExp(pattern, zh ? "g" : "gi");
+  let result = "", lastIdx = 0, m;
+  while ((m = re.exec(sentenceText)) !== null) {
+    result += escapeHtml(sentenceText.slice(lastIdx, m.index));
+    const matched = m[0];
+    const isFocused = focusedPhrase && matched.toLowerCase() === focusedPhrase.toLowerCase();
+    result += '<mark class="ai-phrase' + (isFocused ? " focused" : "") + '">' + escapeHtml(matched) + "</mark>";
+    lastIdx = m.index + matched.length;
+  }
+  result += escapeHtml(sentenceText.slice(lastIdx));
+  return result;
+}
+
+function renderAnnotatedDoc(a) {
+  const docEl = $("annotatedDoc");
+  docEl.innerHTML = "";
+  const inspector = $("sentenceInspector");
+  inspector.classList.add("hidden");
+
+  a.sentenceDetails.forEach((s, i) => {
+    const span = document.createElement("span");
+    const tier = s.score >= 55 ? "sent-high" : s.score >= 25 ? "sent-med" : "sent-low";
+    span.className = "sent-span " + tier;
+    span.dataset.idx = String(i);
+    span.innerHTML = highlightPhrasesInSentence(s.text, s.phrases, a.zh, activePhraseFilter);
+    span.addEventListener("click", () => {
+      docEl.querySelectorAll(".sent-span.selected").forEach(el => el.classList.remove("selected"));
+      span.classList.add("selected");
+      showSentenceInspector(s, a.zh);
+    });
+    docEl.appendChild(span);
+    docEl.appendChild(document.createTextNode(a.zh ? "" : " "));
+  });
+}
+
+function showSentenceInspector(s, zh) {
+  const box = $("sentenceInspector");
+  box.classList.remove("hidden");
+  $("inspectorTitle").textContent = "Sentence #" + (s.index + 1) + " (" + s.len + (zh ? " 字" : " words") + ")";
+  const scoreBadge = $("inspectorScore");
+  scoreBadge.textContent = s.score + "% AI signal";
+  scoreBadge.style.color = s.score >= 55 ? "#fca5a5" : s.score >= 25 ? "#fde68a" : "#86efac";
+  $("inspectorText").textContent = s.text;
+  const ul = $("inspectorReasons");
+  ul.innerHTML = "";
+  if (s.reasons.length) {
+    s.reasons.forEach(r => {
+      const li = document.createElement("li");
+      li.textContent = r;
+      ul.appendChild(li);
+    });
+  } else {
+    const li = document.createElement("li");
+    li.textContent = "No strong AI indicators detected in this sentence.";
+    ul.appendChild(li);
+  }
+}
+
+/* Render Sentence Rhythm SVG Chart */
+function renderRhythmChart(a) {
+  const svg = $("rhythmSvg");
+  const details = a.sentenceDetails;
+  if (!details.length) { svg.innerHTML = ""; return; }
+
+  const maxLen = Math.max(10, ...details.map(d => d.len));
+  const barW = Math.max(10, Math.min(28, Math.floor(760 / Math.max(1, details.length)) - 4));
+  const gap = 4;
+  const padL = 36, padR = 16, padT = 16, padB = 26;
+  const chartH = 136;
+  const totalW = Math.max(420, padL + padR + details.length * (barW + gap));
+  svg.setAttribute("viewBox", "0 0 " + totalW + " " + (chartH + padT + padB));
+
+  let html = "";
+  // Horizontal grid lines
+  [0, 0.5, 1].forEach(frac => {
+    const y = padT + chartH * (1 - frac);
+    const val = Math.round(maxLen * frac);
+    html += `<line x1="${padL}" y1="${y}" x2="${totalW - padR}" y2="${y}" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>`;
+    html += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="10" font-family="JetBrains Mono, monospace">${val}</text>`;
+  });
+
+  // Bars
+  details.forEach((d, idx) => {
+    const h = Math.max(3, (d.len / maxLen) * chartH);
+    const x = padL + idx * (barW + gap);
+    const y = padT + chartH - h;
+    const fill = d.score >= 55 ? "#ef4444" : d.score >= 25 ? "#f59e0b" : "#38bdf8";
+    html += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="3" fill="${fill}" opacity="0.88"><title>Sentence #${idx + 1}: ${d.len} ${a.zh ? "字" : "words"} (${d.score}% AI signal)</title></rect>`;
+  });
+
+  // Mean line
+  const meanY = padT + chartH - (a.avgLen / maxLen) * chartH;
+  html += `<line x1="${padL}" y1="${meanY}" x2="${totalW - padR}" y2="${meanY}" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  html += `<text x="${totalW - padR}" y="${Math.max(12, meanY - 5)}" text-anchor="end" fill="#86efac" font-size="10" font-family="JetBrains Mono, monospace">avg ${a.avgLen.toFixed(1)}</text>`;
+
+  svg.innerHTML = html;
+  $("rhythmCaption").textContent =
+    "Each bar is one sentence (" + (a.zh ? "character count" : "word count") + "). " +
+    "Burstiness CV = " + a.cv.toFixed(2) +
+    (a.cv < 0.4 ? " — very uniform pacing (common in AI text)." : a.cv < 0.55 ? " — moderate variation." : " — natural human-like variation.");
+}
+
+/* Main Analysis Render */
 function renderAnalysis(a) {
-  lastScore = a.score; lastText = inputText.value;
+  currentAnalysis = a;
+  lastText = inputText.value;
+  activePhraseFilter = null;
+
   $("results").classList.remove("hidden");
   $("humanizer").classList.remove("hidden");
   $("humanizedWrap").classList.add("hidden");
   $("copyMsg").classList.add("hidden");
+  $("reportToast").classList.add("hidden");
 
+  // Gauge
   $("scoreNum").textContent = a.score + "%";
   const arc = $("gaugeArc");
   const C = 326.7;
   arc.style.strokeDashoffset = String(C * (1 - a.score / 100));
-  arc.style.stroke = a.score < 25 ? "#22c55e" : a.score < 50 ? "#eab308" : a.score < 75 ? "#f97316" : "#ef4444";
+  arc.style.stroke = a.score < 25 ? "#22c55e" : a.score < 50 ? "#f59e0b" : a.score < 75 ? "#f97316" : "#ef4444";
 
+  // Verdict + summary pills
   const [v, sub] = verdictFor(a.score);
   $("verdict").textContent = v;
-  $("verdictSub").textContent = sub + " (" + a.words.toLocaleString() + " words, " + a.sentences + " sentences)";
+  $("verdictSub").textContent = sub;
 
+  const metricsEl = $("summaryMetrics");
+  metricsEl.innerHTML = `
+    <span class="metric-pill"><strong>${a.words.toLocaleString()}</strong> ${a.zh ? "字" : "words"}</span>
+    <span class="metric-pill"><strong>${a.sentences}</strong> sentences</span>
+    <span class="metric-pill"><strong>${a.flaggedSentences}</strong> flagged</span>
+    <span class="metric-pill"><strong>${a.phraseHits}</strong> clichés</span>
+    <span class="metric-pill"><strong>${a.lang.label}</strong></span>
+  `;
+
+  // Factors
   const factorsEl = $("factors");
   factorsEl.innerHTML = "";
   a.factors.forEach(f => {
-    const row = document.createElement("div");
-    row.innerHTML =
-      '<div class="flex justify-between text-sm"><span>' + f.name + '</span><span class="text-gray-400">' + f.detail + ' · ' + f.score + '%</span></div>' +
-      '<div class="h-2 bg-gray-700 rounded-full mt-1"><div class="bar-fill h-2 rounded-full ' + (f.score < 30 ? "bg-emerald-500" : f.score < 60 ? "bg-yellow-500" : "bg-red-500") + '" style="width:' + f.score + '%"></div></div>';
-    factorsEl.appendChild(row);
+    const color = f.score < 30 ? "#22c55e" : f.score < 60 ? "#f59e0b" : "#ef4444";
+    const card = document.createElement("div");
+    card.className = "factor-item";
+    card.innerHTML = `
+      <div class="factor-head">
+        <span class="factor-name">${escapeHtml(f.name)}</span>
+        <span class="factor-score" style="color:${color}">${f.score}%</span>
+      </div>
+      <div class="factor-detail">${escapeHtml(f.detail)} · weight ${Math.round(f.weight * 100)}%</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${f.score}%;background:${color};"></div></div>
+    `;
+    factorsEl.appendChild(card);
   });
 
+  // Annotated view
+  renderAnnotatedDoc(a);
+
+  // Flagged phrase chips (interactive filter)
   const list = $("phraseList");
   list.innerHTML = "";
   const entries = Object.entries(a.found).sort((x, y) => y[1] - x[1]);
-  $("phraseCount").textContent = entries.length ? "(" + a.phraseHits + " total)" : "";
+  $("phraseCount").textContent = entries.length ? "(" + a.phraseHits + " total — click to highlight)" : "";
   $("noPhrases").classList.toggle("hidden", entries.length > 0);
   entries.forEach(([p, n]) => {
-    const chip = document.createElement("span");
-    chip.className = "text-xs bg-yellow-500/20 text-yellow-200 border border-yellow-500/40 rounded-full px-2.5 py-1";
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "phrase-chip";
     chip.textContent = "“" + p + "” × " + n;
+    chip.addEventListener("click", () => {
+      activePhraseFilter = activePhraseFilter === p ? null : p;
+      list.querySelectorAll(".phrase-chip").forEach(c => c.classList.remove("active"));
+      if (activePhraseFilter) chip.classList.add("active");
+      renderAnnotatedDoc(a);
+      const firstMark = $("annotatedDoc").querySelector("mark.focused");
+      if (firstMark) firstMark.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
     list.appendChild(chip);
   });
+
+  // Rhythm chart
+  renderRhythmChart(a);
 }
 
-analyzeBtn.addEventListener("click", () => renderAnalysis(analyze(inputText.value)));
+function runAnalyze() {
+  renderAnalysis(analyze(inputText.value));
+}
+analyzeBtn.addEventListener("click", runAnalyze);
 
-$("humanizeBtn").addEventListener("click", () => {
-  const original = inputText.value;
-  const before = lastScore !== null && lastText === original ? lastScore : analyze(original).score;
-  const { text: out, score: after } = humanizeBest(original);
-  $("humanizedText").value = out;
-  $("humanizedWrap").classList.remove("hidden");
-  $("newScore").textContent = after + "% AI";
-  const delta = before - after;
-  $("scoreDelta").textContent = delta > 0 ? "↓ down " + delta + " points from " + before + "%" : delta === 0 ? "No change — already reads naturally." : "↑ up " + (-delta) + " points (unusual — check the rewrite)";
-  $("copyMsg").classList.add("hidden");
+/* Export Analysis Report */
+function buildMarkdownReport(a) {
+  const [v] = verdictFor(a.score);
+  const lines = [
+    `# AI Doc Checker Report`,
+    ``,
+    `- **AI Likelihood Score:** ${a.score}% (${v})`,
+    `- **Language:** ${a.lang.label}`,
+    `- **Length:** ${a.words.toLocaleString()} ${a.zh ? "字" : "words"}, ${a.sentences} sentences (${a.flaggedSentences} flagged)`,
+    ``,
+    `## Signal Breakdown`,
+    ...a.factors.map(f => `- **${f.name}:** ${f.score}% (${f.detail})`),
+    ``,
+    `## Flagged Phrases`,
+    ...(Object.keys(a.found).length
+      ? Object.entries(a.found).sort((x, y) => y[1] - x[1]).map(([p, n]) => `- "${p}" × ${n}`)
+      : ["- None found"])
+  ];
+  return lines.join("\n");
+}
+
+$("copyReportBtn").addEventListener("click", async () => {
+  if (!currentAnalysis) return;
+  const md = buildMarkdownReport(currentAnalysis);
+  try { await navigator.clipboard.writeText(md); } catch (e) {}
+  const t = $("reportToast");
+  t.textContent = "Markdown report copied to clipboard.";
+  t.classList.remove("hidden");
+  setTimeout(() => t.classList.add("hidden"), 2600);
 });
 
-$("copyBtn").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText($("humanizedText").value); $("copyMsg").classList.remove("hidden"); }
-  catch (e) { $("humanizedText").select(); document.execCommand("copy"); $("copyMsg").classList.remove("hidden"); }
-});
-
-$("downloadBtn").addEventListener("click", () => {
-  const blob = new Blob([$("humanizedText").value], { type: "text/plain;charset=utf-8" });
+$("downloadReportBtn").addEventListener("click", () => {
+  if (!currentAnalysis) return;
+  const payload = {
+    generatedAt: new Date().toISOString(),
+    score: currentAnalysis.score,
+    verdict: verdictFor(currentAnalysis.score)[0],
+    language: currentAnalysis.lang.label,
+    words: currentAnalysis.words,
+    sentences: currentAnalysis.sentences,
+    flaggedSentences: currentAnalysis.flaggedSentences,
+    factors: currentAnalysis.factors,
+    flaggedPhrases: currentAnalysis.found
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "humanized.txt";
+  a.download = "ai-check-report.json";
   a.click();
   URL.revokeObjectURL(a.href);
 });
 
+/* Humanizer Modes & Actions */
+const MODE_DESCS = {
+  light: "Light: replaces AI clichés and trims obvious filler while keeping your tone and structure.",
+  balanced: "Balanced: fixes clichés, adds contractions, and varies sentence lengths.",
+  strong: "Strong: aggressive simplification — softens connectors, em-dashes, and bold-lead bullets."
+};
+
+document.querySelectorAll(".mode-btn[data-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn[data-mode]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    humanizerMode = btn.dataset.mode;
+    $("modeDesc").textContent = MODE_DESCS[humanizerMode];
+  });
+});
+
+function updateHumanizerDelta(before, after) {
+  $("beforeScoreBadge").textContent = before + "% AI";
+  $("newScore").textContent = after + "% AI";
+  const delta = before - after;
+  const badge = $("scoreDelta");
+  badge.className = "delta-badge " + (delta > 0 ? "delta-good" : delta === 0 ? "delta-flat" : "delta-warn");
+  badge.textContent = delta > 0
+    ? "↓ " + delta + " pts"
+    : delta === 0
+      ? "No change"
+      : "↑ " + (-delta) + " pts";
+}
+
+function renderDiffView(original, rewritten) {
+  const diffEl = $("diffView");
+  const zh = isChineseText(original);
+  const ops = computeDiff(original, rewritten, zh);
+  diffEl.innerHTML = ops.map(op => {
+    const safe = escapeHtml(op.val);
+    if (op.type === "del") return '<span class="diff-del">' + safe + "</span>";
+    if (op.type === "ins") return '<span class="diff-ins">' + safe + "</span>";
+    return safe;
+  }).join("");
+}
+
+$("humanizeBtn").addEventListener("click", () => {
+  const original = inputText.value;
+  const before = currentAnalysis && lastText === original ? currentAnalysis.score : analyze(original).score;
+  humanizedBeforeScore = before;
+  const { text: out, score: after } = humanizeBest(original, humanizerMode);
+  $("humanizedText").value = out;
+  $("humanizedWrap").classList.remove("hidden");
+  updateHumanizerDelta(before, after);
+  renderDiffView(original, out);
+  $("copyMsg").classList.add("hidden");
+});
+
+// Live re-score when user edits humanized text manually
+$("humanizedText").addEventListener("input", () => {
+  if (humanizedBeforeScore === null) return;
+  const edited = $("humanizedText").value;
+  const after = analyze(edited).score;
+  updateHumanizerDelta(humanizedBeforeScore, after);
+  renderDiffView(inputText.value, edited);
+});
+
+$("viewEditBtn").addEventListener("click", () => {
+  $("viewEditBtn").classList.add("active");
+  $("viewDiffBtn").classList.remove("active");
+  $("humanizedText").classList.remove("hidden");
+  $("diffView").classList.add("hidden");
+});
+
+$("viewDiffBtn").addEventListener("click", () => {
+  $("viewDiffBtn").classList.add("active");
+  $("viewEditBtn").classList.remove("active");
+  $("humanizedText").classList.add("hidden");
+  $("diffView").classList.remove("hidden");
+  renderDiffView(inputText.value, $("humanizedText").value);
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("humanizedText").value); }
+  catch (e) { $("humanizedText").select(); document.execCommand("copy"); }
+  $("copyMsg").classList.remove("hidden");
+  setTimeout(() => $("copyMsg").classList.add("hidden"), 2500);
+});
+
+function downloadText(filename, content) {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+$("downloadTxtBtn").addEventListener("click", () => downloadText("humanized.txt", $("humanizedText").value));
+$("downloadMdBtn").addEventListener("click", () => downloadText("humanized.md", $("humanizedText").value));
+
 $("useHumanizedBtn").addEventListener("click", () => {
   inputText.value = $("humanizedText").value;
-  refreshCount();
-  renderAnalysis(analyze(inputText.value));
+  refreshStats();
+  runAnalyze();
   window.scrollTo({ top: $("results").offsetTop - 20, behavior: "smooth" });
 });
 
-refreshCount();
+refreshStats();
 </script>
 </body>
 </html>
