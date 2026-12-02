@@ -7,11 +7,12 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdnjs.cloudflare.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com https://sheets.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; frame-src https://accounts.google.com; media-src 'self' blob:; object-src 'none'; base-uri 'self';" />
 <title>邱家財務管家 — Family Finance</title>
 <script>
 // 自動更新：檢查是否有新版本，有的話重新載入最新版（網址保持不變，不用加版本號）
 (function () {
-  var VER = "202612020645";
+  var VER = "202612020835";
   try {
     if (location.search.indexOf("v=") !== -1 && history.replaceState) history.replaceState(null, "", location.pathname);
     var done = sessionStorage.getItem("ff-updated-to");
@@ -20,7 +21,7 @@
       .then(function (d) {
         if (d && d.v && d.v !== VER && done !== d.v) {
           sessionStorage.setItem("ff-updated-to", d.v);
-          location.href = location.pathname + "?v=" + d.v;
+          location.href = location.pathname + "?v=" + encodeURIComponent(d.v);
         }
       })
       .catch(function () {});
@@ -31,8 +32,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
 <style>
 :root {
   --bg: #f4f6f9;
@@ -1090,12 +1091,12 @@ footer {
     <div class="settings-group">
       <label class="field-label" for="apiKeyInput">Gemini API 金鑰（拍照辨識用；手動記帳不需設定）</label>
       <div class="btn-row">
-        <input id="apiKeyInput" type="password" placeholder="貼上 Gemini API 金鑰" class="input" style="flex:1; min-width:160px;" />
+        <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="貼上 Gemini API 金鑰" class="input" style="flex:1; min-width:160px;" />
         <button id="saveKeyBtn" type="button" class="btn btn-primary btn-sm">儲存</button>
         <button id="clearKeyBtn" type="button" class="btn btn-ghost btn-sm">清除</button>
       </div>
       <p id="keyStatus" class="hint" style="font-weight:600;"></p>
-      <p class="hint">可至 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 免費申請。金鑰只存在您的瀏覽器。</p>
+      <p class="hint">可至 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> 免費申請。金鑰只存在您的瀏覽器。</p>
 
       <div style="margin-top:12px; padding:12px; background:var(--surface-subtle); border:1px solid var(--border); border-radius:var(--radius-sm);">
         <div class="field-label" style="margin-bottom:6px;">👨‍👩‍👧 家人共用金鑰</div>
@@ -1103,7 +1104,7 @@ footer {
           <button id="shareQrBtn" type="button" class="btn btn-outline btn-sm">📱 產生分享 QR Code</button>
           <button id="scanQrBtn" type="button" class="btn btn-outline btn-sm">📷 掃描 QR Code 設定</button>
         </div>
-        <p class="hint">讓家人在手機上掃描一次，就能直接使用同一組金鑰與設定。</p>
+        <p class="hint">讓家人在手機上掃描一次，就能直接使用同一組金鑰與試算表設定。</p>
       </div>
     </div>
 
@@ -1131,13 +1132,13 @@ footer {
     <div class="settings-group">
       <div class="field">
         <label class="field-label" for="clientIdInput">Google OAuth Client ID（選填，登入與試算表同步用）</label>
-        <input id="clientIdInput" type="text" placeholder="xxx.apps.googleusercontent.com" class="input" />
+        <input id="clientIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="xxx.apps.googleusercontent.com" class="input" />
       </div>
       <div id="signinArea" style="margin-bottom:12px;"></div>
 
       <label class="field-label" for="sheetIdInput">📊 Google 試算表同步「綜合年度費用總表」（選填）</label>
       <div class="btn-row">
-        <input id="sheetIdInput" type="text" placeholder="試算表 ID" class="input" style="flex:1; min-width:160px;" />
+        <input id="sheetIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="貼上試算表 ID（可透過家人 QR 同步）" class="input" style="flex:1; min-width:160px;" />
         <button id="connectSheetBtn" type="button" class="btn btn-success btn-sm">連接</button>
         <button id="disconnectSheetBtn" type="button" class="btn btn-ghost btn-sm">斷開</button>
       </div>
@@ -1155,9 +1156,9 @@ footer {
     </div>
     <p class="hint" style="margin-top:0; margin-bottom:10px;">請家人打開財務管家 → 右上角「⚙️ 設定」→「掃描 QR Code 設定」。</p>
     <div id="qrBox" class="qr-frame"></div>
-    <p class="hint" style="color:var(--warning); font-weight:600;">⚠️ 內含您的 API 金鑰，僅供家人掃描，請勿截圖外傳。</p>
+    <p class="hint" style="color:var(--warning); font-weight:600;">⚠️ 內含您的 API 金鑰，僅供家人當面掃描，請勿截圖外傳。</p>
     <button id="qrCopyBtn" type="button" class="btn btn-outline btn-block" style="margin-top:12px;">📋 複製設定文字（掃不到時傳給家人）</button>
-    <p id="qrCopyMsg" class="hint hidden" style="color:var(--success); font-weight:600;">✅ 已複製設定文字。</p>
+    <p id="qrCopyMsg" class="hint hidden" style="color:var(--success); font-weight:600;">✅ 已複製（傳給家人貼上後，建議刪除該則聊天訊息）。</p>
   </div>
 </div>
 
@@ -1172,7 +1173,7 @@ footer {
     <div id="qrReader" style="width:100%;"></div>
     <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
       <label class="field-label" for="manualShareInput">掃不到？改貼家人傳來的設定文字：</label>
-      <textarea id="manualShareInput" rows="3" placeholder="貼上設定文字" class="textarea"></textarea>
+      <textarea id="manualShareInput" rows="3" autocomplete="off" spellcheck="false" placeholder="貼上設定文字" class="textarea"></textarea>
       <button id="manualApplyBtn" type="button" class="btn btn-primary btn-sm" style="margin-top:8px;">套用設定</button>
     </div>
   </div>
@@ -1325,6 +1326,10 @@ function todayStr() {
 const monthOf = d => (d || "").slice(0, 7);
 const curMonthStr = () => todayStr().slice(0, 7);
 function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function safeSheetCell(v) {
+  const s = String(v ?? "");
+  return /^[=+\-@\t\r]/.test(s) ? ("'" + s) : s;
+}
 
 /* ---------- Tabs (Manual vs Scan) ---------- */
 function setActiveTab(tab) {
@@ -1344,13 +1349,14 @@ $("tabScan").addEventListener("click", () => setActiveTab("scan"));
 setActiveTab(settings.apiKey ? "scan" : "manual");
 
 /* ---------- Settings Modal ---------- */
-const RETIRED_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"];
-if (settings.model && RETIRED_MODELS.includes(settings.model)) {
+const ALLOWED_MODELS = new Set(["gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]);
+function normalizeModel(m) { return ALLOWED_MODELS.has(m) ? m : "gemini-3-flash-preview"; }
+if (settings.model && !ALLOWED_MODELS.has(settings.model)) {
   settings.model = "gemini-3-flash-preview";
   saveSettings(settings);
 }
 $("apiKeyInput").value = settings.apiKey || "";
-$("modelSelect").value = settings.model || "gemini-3-flash-preview";
+$("modelSelect").value = normalizeModel(settings.model);
 $("gmailInput").value = settings.gmail || "";
 $("clientIdInput").value = settings.googleClientId || "";
 
@@ -1372,7 +1378,7 @@ $("settingsModal").addEventListener("click", e => { if (e.target === $("settings
 
 $("saveKeyBtn").addEventListener("click", () => {
   settings.apiKey = $("apiKeyInput").value.trim();
-  settings.model = $("modelSelect").value;
+  settings.model = normalizeModel($("modelSelect").value);
   settings.gmail = $("gmailInput").value.trim();
   settings.googleClientId = $("clientIdInput").value.trim();
   saveSettings(settings);
@@ -1385,7 +1391,7 @@ $("clearKeyBtn").addEventListener("click", () => {
   saveSettings(settings);
   refreshKeyStatus();
 });
-$("modelSelect").addEventListener("change", () => { settings.model = $("modelSelect").value; saveSettings(settings); });
+$("modelSelect").addEventListener("change", () => { settings.model = normalizeModel($("modelSelect").value); saveSettings(settings); });
 $("gmailInput").addEventListener("change", () => { settings.gmail = $("gmailInput").value.trim(); saveSettings(settings); });
 $("clientIdInput").addEventListener("change", () => { settings.googleClientId = $("clientIdInput").value.trim(); saveSettings(settings); initSignIn(); });
 
@@ -1431,8 +1437,6 @@ function initSignIn() {
 window.addEventListener("load", initSignIn);
 
 /* ---------- Google Sheets Sync ---------- */
-const DEFAULT_SHEET_ID = "1qFT_zj-9MIwJYLmHlziR1oAG9y79FdyxSqktA7JUrAk";
-const EXPENSE_SHEET_ID = 128183770;
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const CAT_TO_COL = {
   "【食 (Food)】": 2, "【住 (Housing)】": 3, "【行 (Transport)】": 4,
@@ -1442,7 +1446,7 @@ const CAT_TO_COL = {
 };
 let sheetToken = null;
 let tokenClient = null;
-$("sheetIdInput").value = settings.sheetId || DEFAULT_SHEET_ID;
+$("sheetIdInput").value = settings.sheetId || "";
 
 function refreshSheetStatus(msg, ok) {
   const el = $("sheetStatus");
@@ -1473,6 +1477,12 @@ function sheetsUpdate(sid, range, values) {
 function sheetsInsertRow(sid, sheetId, rowIndex0) {
   return sheetsApi(encodeURIComponent(sid) + ":batchUpdate", "POST", { requests: [{ insertDimension: { range: { sheetId, dimension: "ROWS", startIndex: rowIndex0, endIndex: rowIndex0 + 1 }, inheritFromBefore: true } }] });
 }
+async function getSheetTabId(sid, title) {
+  const meta = await sheetsApi(encodeURIComponent(sid) + "?fields=sheets.properties(sheetId,title)", "GET");
+  const found = (meta.sheets || []).find(s => s.properties && s.properties.title === title);
+  if (!found) throw new Error("找不到試算表分頁「" + title + "」。");
+  return found.properties.sheetId;
+}
 function requestSheetToken(promptMode) {
   return new Promise((resolve, reject) => {
     const cid = (settings.googleClientId || "").trim();
@@ -1492,7 +1502,9 @@ function requestSheetToken(promptMode) {
   });
 }
 $("connectSheetBtn").addEventListener("click", async () => {
-  settings.sheetId = $("sheetIdInput").value.trim() || DEFAULT_SHEET_ID;
+  const sid = $("sheetIdInput").value.trim();
+  if (!sid) { refreshSheetStatus("請先貼上 Google 試算表 ID。", false); return; }
+  settings.sheetId = sid;
   saveSettings(settings);
   refreshSheetStatus("正在請求試算表授權…", false);
   try {
@@ -1511,17 +1523,18 @@ $("disconnectSheetBtn").addEventListener("click", () => {
 $("sheetIdInput").addEventListener("change", () => { settings.sheetId = $("sheetIdInput").value.trim(); saveSettings(settings); });
 
 async function syncTransactionToSheet(tx, skipMonthly) {
+  const sid = (settings.sheetId || "").trim();
+  if (!sid) return { ok: false, reason: "no-sheet-id" };
   if (!sheetToken) {
     try { await requestSheetToken(""); } catch { return { ok: false, reason: "not-connected" }; }
   }
   if (!sheetToken) return { ok: false, reason: "not-connected" };
-  const sid = settings.sheetId || DEFAULT_SHEET_ID;
   if (tx.excluded) return { ok: true, skipped: true };
   const sourceLabel = tx.sourceType === "statement" ? "信用卡帳單" : tx.sourceType === "manual" ? "手動輸入" : "收據";
   const detailRows = tx.items.filter(i => (Number(i.amount) || 0) > 0).map(it => [
-    tx.date, tx.store, it.category, Number(it.amount) || 0, tx.paymentMethod,
-    tx.isApplePay ? "是" : "否", sourceLabel,
-    [it.note || "", tx.notes || ""].filter(Boolean).join("｜"),
+    safeSheetCell(tx.date), safeSheetCell(tx.store), safeSheetCell(it.category), Number(it.amount) || 0,
+    safeSheetCell(tx.paymentMethod), tx.isApplePay ? "是" : "否", sourceLabel,
+    safeSheetCell([it.note || "", tx.notes || ""].filter(Boolean).join("｜")),
   ]);
   if (detailRows.length) await sheetsAppend(sid, "明細!A:H", detailRows);
   if (skipMonthly) return { ok: true, month: tx.date.slice(0, 7).replace("-", "/"), mode: "detail-only" };
@@ -1556,7 +1569,8 @@ async function syncTransactionToSheet(tx, skipMonthly) {
     return { ok: true, month: monthLabel, mode: "updated" };
   }
   const insertIndex0 = rollingIdx >= 0 ? rollingIdx + 1 : values.length + 1;
-  await sheetsInsertRow(sid, EXPENSE_SHEET_ID, insertIndex0);
+  const expenseTabId = await getSheetTabId(sid, "2026 Expense");
+  await sheetsInsertRow(sid, expenseTabId, insertIndex0);
   const newRow = insertIndex0 + 1;
   const rowVals = new Array(13).fill("");
   rowVals[1] = monthLabel;
@@ -1895,11 +1909,14 @@ $("processBtn").addEventListener("click", async () => {
   $("processBtn").disabled = true;
   setProcess("Gemini 辨識中…（約需幾秒）", 30);
   try {
-    const model = settings.model || "gemini-3-flash-preview";
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(settings.apiKey);
+    const model = normalizeModel(settings.model);
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": settings.apiKey,
+      },
       body: JSON.stringify({
         system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents: [{ parts: [
@@ -2013,7 +2030,7 @@ function updateStoreSuggestions() {
 function renderAll() {
   const fm = $("filterMonth");
   const prev = fm.value;
-  fm.innerHTML = monthOptions().map(m => '<option value="' + m + '">' + m + "</option>").join("");
+  fm.innerHTML = monthOptions().map(m => '<option value="' + esc(m) + '">' + esc(m) + "</option>").join("");
   if ([...fm.options].some(o => o.value === prev)) fm.value = prev;
 
   const fc = $("filterCat");
@@ -2064,8 +2081,8 @@ function renderLedger() {
       '<div class="tx-right">' +
         '<div class="tx-amt num' + (t.excluded ? " excluded" : "") + '">' + fmt$(t.total) + "</div>" +
         '<div class="tx-actions">' +
-          '<button type="button" class="link-action edit-btn" data-id="' + t.id + '">編輯</button>' +
-          '<button type="button" class="link-action danger del-btn" data-id="' + t.id + '">刪除</button>' +
+          '<button type="button" class="link-action edit-btn" data-id="' + esc(t.id) + '">編輯</button>' +
+          '<button type="button" class="link-action danger del-btn" data-id="' + esc(t.id) + '">刪除</button>' +
         "</div>" +
       "</div>";
     el.appendChild(row);
@@ -2141,10 +2158,10 @@ $("filterCat").addEventListener("change", renderAll);
 $("exportBtn").addEventListener("click", () => {
   const rows = [["日期","商店","來源","支付方式","ApplePay","類別","金額","不計入支出","備註"]];
   transactions.forEach(t => t.items.forEach(i => rows.push([
-    t.date, t.store,
+    safeSheetCell(t.date), safeSheetCell(t.store),
     t.sourceType === "statement" ? "信用卡帳單" : t.sourceType === "manual" ? "手動輸入" : "收據",
-    t.paymentMethod, t.isApplePay ? "是" : "否", i.category, i.amount,
-    t.excluded ? "是" : "否", [i.note || "", t.notes || ""].filter(Boolean).join("｜")
+    safeSheetCell(t.paymentMethod), t.isApplePay ? "是" : "否", safeSheetCell(i.category), Number(i.amount) || 0,
+    t.excluded ? "是" : "否", safeSheetCell([i.note || "", t.notes || ""].filter(Boolean).join("｜"))
   ])));
   const csv = "\uFEFF" + rows.map(r => r.map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -2216,12 +2233,14 @@ $("copyHtmlBtn").addEventListener("click", async () => {
 $("gmailBtn").addEventListener("click", () => {
   const to = settings.gmail || (signedInUser && signedInUser.email) || "";
   const url = "https://mail.google.com/mail/?view=cm&fs=1" + (to ? "&to=" + encodeURIComponent(to) : "") + "&su=" + encodeURIComponent(lastReportSubject) + "&body=" + encodeURIComponent(lastReportText);
-  window.open(url, "_blank");
+  window.open(url, "_blank", "noopener,noreferrer");
 });
 
 /* ---------- Family Key Sharing via QR Code ---------- */
 function sharePayload() {
-  return JSON.stringify({ k: settings.apiKey || "", c: settings.googleClientId || "", m: settings.model || "gemini-3-flash-preview" });
+  const p = { k: settings.apiKey || "", c: settings.googleClientId || "", m: normalizeModel(settings.model) };
+  if (settings.sheetId) p.s = settings.sheetId;
+  return JSON.stringify(p);
 }
 $("shareQrBtn").addEventListener("click", () => {
   if (!settings.apiKey) { alert("請先儲存 Gemini API 金鑰，才能產生分享 QR Code。"); return; }
@@ -2254,10 +2273,12 @@ function applyShareText(text) {
   const key = data ? (data.geminiKey || data.k || "") : "";
   const cid = data ? (data.clientId || data.c || "") : "";
   const mdl = data ? (data.model || data.m || "") : "";
-  if (data && typeof data === "object" && (key || cid)) {
+  const sid = data ? (data.sheetId || data.s || "") : "";
+  if (data && typeof data === "object" && (key || cid || sid)) {
     if (key) { settings.apiKey = String(key).trim(); $("apiKeyInput").value = settings.apiKey; }
     if (cid) { settings.googleClientId = String(cid).trim(); $("clientIdInput").value = settings.googleClientId; }
-    if (mdl) { settings.model = String(mdl); $("modelSelect").value = settings.model; }
+    if (mdl) { settings.model = normalizeModel(String(mdl).trim()); $("modelSelect").value = settings.model; }
+    if (sid) { settings.sheetId = String(sid).trim(); $("sheetIdInput").value = settings.sheetId; }
   } else if (text && text.trim()) {
     settings.apiKey = text.trim(); $("apiKeyInput").value = settings.apiKey;
   } else { return false; }
