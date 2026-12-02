@@ -12,7 +12,7 @@
 <script>
 // 自動更新：檢查是否有新版本，有的話重新載入最新版（網址保持不變，不用加版本號）
 (function () {
-  var VER = "202612020835";
+  var VER = "202612021210";
   try {
     if (location.search.indexOf("v=") !== -1 && history.replaceState) history.replaceState(null, "", location.pathname);
     var done = sessionStorage.getItem("ff-updated-to");
@@ -31,6 +31,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+<script src="../api-usage.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
@@ -1460,6 +1461,17 @@ function sheetsApi(path, method, body) {
     headers: { "Authorization": "Bearer " + sheetToken, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   }).then(async r => {
+    if (window.ShengkaeApiUsage) {
+      window.ShengkaeApiUsage.logCall({
+        toolId: "family-finance",
+        toolName: "🧾 邱家財務管家",
+        provider: "Google Sheets API",
+        model: method || "GET",
+        ok: r.ok,
+        status: r.status,
+        note: "試算表同步"
+      });
+    }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((d.error && d.error.message) || ("Sheets API 錯誤（HTTP " + r.status + "）"));
     return d;
@@ -1905,11 +1917,25 @@ function hideProcess() { $("processStatus").classList.add("hidden"); }
 $("processBtn").addEventListener("click", async () => {
   if (!currentFile || !currentB64) { showError("請先選擇檔案。"); return; }
   if (!settings.apiKey) { showError("請先按右上角「⚙️ 設定」填入 Gemini API 金鑰，或改用「手動輸入收據」。"); return; }
+  if (window.ShengkaeApiUsage) {
+    const guard = window.ShengkaeApiUsage.checkBudgetGuard();
+    if (guard.status === "over" && guard.config.blockOnCap) {
+      const ok = confirm(
+        "⚠️ 本月 API 用量已達首頁設定的防超支上限（預估 $" + guard.estCostUsd.toFixed(4) +
+        " USD / " + guard.totalTokens.toLocaleString() + " tokens）。\n\n確定仍要繼續呼叫 Gemini 辨識嗎？\n（可按取消並改用「手動輸入收據」，完全免 API 費用）"
+      );
+      if (!ok) {
+        showError("已取消辨識以避免 API 超支。可改用「✍️ 手動輸入收據」，或回首頁調整預算上限。");
+        return;
+      }
+    }
+  }
   clearError();
   $("processBtn").disabled = true;
   setProcess("Gemini 辨識中…（約需幾秒）", 30);
+  const model = normalizeModel(settings.model);
+  let logged = false;
   try {
-    const model = normalizeModel(settings.model);
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
     const res = await fetch(url, {
       method: "POST",
@@ -1927,7 +1953,21 @@ $("processBtn").addEventListener("click", async () => {
       }),
     });
     setProcess("整理辨識結果…", 75);
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    let usageRec = null;
+    if (window.ShengkaeApiUsage) {
+      usageRec = window.ShengkaeApiUsage.logCall({
+        toolId: "family-finance",
+        toolName: "🧾 邱家財務管家",
+        provider: "Gemini API",
+        model,
+        usageMetadata: data && data.usageMetadata,
+        ok: res.ok,
+        status: res.status,
+        note: currentSourceType === "statement" ? "信用卡帳單辨識" : "收據辨識",
+      });
+      logged = true;
+    }
     if (!res.ok) throw new Error((data.error && data.error.message) || ("Gemini API 錯誤（HTTP " + res.status + "）"));
     const text = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || []).map(p => p.text || "").join("");
     if (!text) throw new Error("Gemini 沒有回傳文字。");
@@ -1941,10 +1981,22 @@ $("processBtn").addEventListener("click", async () => {
     currentResult = applyChiuRules(parsed);
     currentResult.sourceType = currentSourceType;
     currentResult.fileName = currentFileName;
+    currentResult.usageRec = usageRec;
     showReview(currentResult, text);
     setProcess("辨識完成 — 請核對後存入。", 100);
     setTimeout(hideProcess, 1000);
   } catch (e) {
+    if (!logged && window.ShengkaeApiUsage) {
+      window.ShengkaeApiUsage.logCall({
+        toolId: "family-finance",
+        toolName: "🧾 邱家財務管家",
+        provider: "Gemini API",
+        model,
+        ok: false,
+        status: 0,
+        note: "網路或請求錯誤",
+      });
+    }
     hideProcess();
     showError("辨識失敗：" + e.message);
   } finally {
@@ -1965,7 +2017,11 @@ function syncTotalFromItems() {
 
 function showReview(d, rawText) {
   $("reviewSec").classList.remove("hidden");
-  $("reviewNote").textContent = "來源：" + (d.fileName || "") + "（" + (d.sourceType === "statement" ? "信用卡帳單 PDF" : "收據") + "）· 已自動套用邱家規則。";
+  const u = d.usageRec;
+  const usageStr = u && u.totalTokens > 0
+    ? (" · 本次用量 " + u.totalTokens.toLocaleString() + " tokens（預估 $" + u.estCostUsd.toFixed(5) + "）")
+    : "";
+  $("reviewNote").textContent = "來源：" + (d.fileName || "") + "（" + (d.sourceType === "statement" ? "信用卡帳單 PDF" : "收據") + "）· 已自動套用邱家規則" + usageStr + "。";
   $("rvStore").value = d.store || "";
   $("rvDate").value = (d.date || todayStr()).slice(0, 10);
   $("rvPay").value = d.paymentMethod || "";

@@ -1,42 +1,879 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>shengkae.github.io</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<style>body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }</style>
+<meta name="description" content="Shengkae's client-side browser tools with live API usage & token traffic monitor to prevent overspending." />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';" />
+<title>shengkae.github.io — Tools & API Usage Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+<script src="./api-usage.js"></script>
+<style>
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-elevated: #263449;
+  --surface-subtle: #151f32;
+  --border: #334155;
+  --border-strong: #475569;
+  --text: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --primary: #38bdf8;
+  --primary-hover: #0ea5e9;
+  --primary-soft: rgba(56, 189, 248, 0.14);
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.14);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.15);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Plus Jakarta Sans", "Noto Sans TC", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+.hidden { display: none !important; }
+
+.container {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 36px 18px 64px;
+}
+
+/* Header */
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: 1.85rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.hero p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+/* Card & Panels */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.panel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Status badges */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill-ok { background: var(--success-soft); color: var(--success); }
+.pill-warn { background: var(--warning-soft); color: var(--warning); }
+.pill-over { background: var(--danger-soft); color: var(--danger); }
+.pill-neutral { background: rgba(148, 163, 184, 0.14); color: var(--text-secondary); }
+.pill-api { background: var(--primary-soft); color: var(--primary); }
+
+/* Buttons & Inputs */
+.btn, .select, .input {
+  font-family: inherit;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  padding: 7px 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-decoration: none;
+}
+.btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+}
+
+.btn-primary {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #ffffff;
+}
+.btn-primary:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #0f172a;
+}
+
+.btn-danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.select, .input {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 7px 10px;
+}
+.select:focus, .input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+/* KPI Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+@media (max-width: 720px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+.kpi {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.kpi-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-top: 4px;
+  letter-spacing: -0.02em;
+}
+
+.kpi-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.bar-track {
+  width: 100%;
+  height: 7px;
+  background: #0f172a;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--success);
+  transition: width 0.35s ease, background-color 0.2s;
+}
+.bar-fill.warn { background: var(--warning); }
+.bar-fill.over { background: var(--danger); }
+
+/* Settings drawer */
+.settings-drawer {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+@media (max-width: 640px) {
+  .settings-grid { grid-template-columns: 1fr; }
+}
+
+.field label {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+.field .input { width: 100%; }
+
+/* Tables */
+.subhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 10px;
+}
+
+.subhead h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+th, td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+  vertical-align: middle;
+}
+
+th {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  background: rgba(15, 23, 42, 0.45);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
+
+.text-right { text-align: right; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.78rem; }
+
+.tool-cell-link {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tool-cell-link:hover { color: var(--primary); text-decoration: underline; }
+
+.subtext {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.model-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.model-chip {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.model-chip strong { color: var(--text); }
+
+.notice {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+.notice a { color: var(--primary); text-decoration: underline; }
+
+.empty-cell {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 20px 12px;
+}
+
+/* Tools Directory */
+.section-heading {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin: 28px 0 12px;
+}
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .tools-grid { grid-template-columns: 1fr; }
+}
+
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.tool-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+  background: var(--surface-elevated);
+}
+
+.tool-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tool-card h2 {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+}
+
+.tool-card p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+</style>
 </head>
-<body class="bg-gray-800 text-white min-h-screen">
-<div class="max-w-2xl mx-auto px-4 py-16">
-  <h1 class="text-3xl font-bold mb-2">Shengkae's tools</h1>
-  <p class="text-gray-400 mb-8">Small browser tools, all running client-side.</p>
-  <div class="space-y-4">
-    <a href="./ai-checker/" class="block bg-gray-900 hover:bg-gray-700 rounded-xl p-5 shadow-lg transition-colors">
-      <h2 class="text-xl font-semibold">AI Doc Checker</h2>
-      <p class="text-gray-400 text-sm mt-1">Upload a document or paste text to estimate how much of it reads as AI-generated — then humanize it to lower the score.</p>
+<body>
+<div class="container">
+
+  <header class="hero">
+    <div>
+      <h1>Shengkae's Tools</h1>
+      <p>Small browser tools, running client-side — with live API & token traffic tracking.</p>
+    </div>
+    <div class="controls">
+      <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer" class="btn">📊 AI Studio 官方用量</a>
+      <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer" class="btn">💳 Cloud 帳單中心</a>
+    </div>
+  </header>
+
+  <!-- API Usage & Token Traffic Monitor -->
+  <section class="panel" aria-label="API 使用狀況與 Token 流量監控">
+    <div class="panel-head">
+      <div class="panel-title-wrap">
+        <h2 class="panel-title">🛡️ API 使用狀況與 Token 流量（防超支監控）</h2>
+        <span id="guardBadge" class="pill pill-ok">● 正常</span>
+      </div>
+      <div class="controls">
+        <select id="monthSelect" class="select num" aria-label="選擇統計月份"></select>
+        <button id="toggleCapBtn" type="button" class="btn">⚙️ 上限設定</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Budget / Cap Settings -->
+    <div id="capDrawer" class="settings-drawer hidden">
+      <div class="settings-grid">
+        <div class="field">
+          <label for="capUsdInput">每月費用上限（USD）</label>
+          <input id="capUsdInput" type="number" min="0.1" step="0.5" class="input num" />
+        </div>
+        <div class="field">
+          <label for="capTokenInput">每月 Token 流量上限</label>
+          <input id="capTokenInput" type="number" min="10000" step="100000" class="input num" />
+        </div>
+        <div class="field">
+          <label for="rateTwdInput">參考匯率（1 USD = NT$）</label>
+          <input id="rateTwdInput" type="number" min="1" step="0.5" class="input num" />
+        </div>
+      </div>
+      <div class="controls" style="justify-content: space-between;">
+        <label style="font-size:0.82rem; color:var(--text-secondary); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+          <input id="blockOnCapInput" type="checkbox" />
+          <span>達上限時於工具內跳出防超支確認提醒（防止誤耗費）</span>
+        </label>
+        <div class="controls">
+          <span id="capSavedMsg" class="hidden" style="font-size:0.8rem; color:var(--success); font-weight:600;">✅ 已儲存</span>
+          <button id="saveCapBtn" type="button" class="btn btn-primary">儲存上限</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">本月預估 API 費用</div>
+        <div id="kpiCost" class="kpi-value num">$0.0000</div>
+        <div id="kpiCostSub" class="kpi-sub num">≈ NT$0 / 上限 $5.00 USD</div>
+        <div class="bar-track"><div id="costBar" class="bar-fill" style="width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">本月 Token 總流量</div>
+        <div id="kpiTokens" class="kpi-value num">0</div>
+        <div id="kpiTokensSub" class="kpi-sub num">輸入 0 · 輸出/思考 0</div>
+        <div class="bar-track"><div id="tokenBar" class="bar-fill" style="width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">本月 API 呼叫次數</div>
+        <div id="kpiCalls" class="kpi-value num">0 次</div>
+        <div id="kpiCallsSub" class="kpi-sub num">成功 0 · 失敗 0</div>
+      </div>
+    </div>
+
+    <!-- Per-Tool API Status Table -->
+    <div class="subhead">
+      <h3>各工具 API 使用狀況列表</h3>
+      <span id="monthSummaryNote" class="subtext" style="margin:0;"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>工具</th>
+            <th>API / 狀態</th>
+            <th class="text-right">呼叫次數</th>
+            <th class="text-right">輸入 / 輸出 Token</th>
+            <th class="text-right">總 Token</th>
+            <th class="text-right">預估費用</th>
+          </tr>
+        </thead>
+        <tbody id="toolUsageBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Per-Model Breakdown (shown when Gemini calls exist) -->
+    <div id="modelBreakdownWrap" class="hidden">
+      <div class="subhead">
+        <h3>依模型統計與參考費率（每 100 萬 Tokens，輸入 / 輸出）</h3>
+      </div>
+      <div id="modelChips" class="model-chips"></div>
+    </div>
+
+    <!-- Recent API Traffic Log -->
+    <div class="subhead">
+      <h3>近期 API 呼叫與 Token 流量明細</h3>
+      <div class="controls">
+        <button id="exportUsageBtn" type="button" class="btn">匯出 CSV</button>
+        <button id="clearUsageBtn" type="button" class="btn btn-danger">清除紀錄</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>時間</th>
+            <th>工具 / 用途</th>
+            <th>API / 模型</th>
+            <th class="text-right">輸入</th>
+            <th class="text-right">輸出 (+思考)</th>
+            <th class="text-right">總 Token</th>
+            <th class="text-right">預估費用</th>
+            <th>狀態</th>
+          </tr>
+        </thead>
+        <tbody id="recentLogBody"></tbody>
+      </table>
+    </div>
+    <div id="showMoreWrap" class="hidden" style="text-align:center; margin-top:10px;">
+      <button id="showMoreBtn" type="button" class="btn">顯示本月全部紀錄</button>
+    </div>
+
+    <div class="notice">
+      💡 <strong>防超支說明：</strong>本監控表即時統計<strong>此瀏覽器</strong>內各工具的實際回傳 Token（含 Gemini 思考 Tokens）並依付費階級費率估算費用（若使用免費階級則實際帳單為 $0）。
+      由於網頁版資料僅存於各別裝置的瀏覽器，若家人有多支手機共用同一組 API 金鑰，請定期點上方
+      <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer">Google AI Studio 用量</a>
+      或
+      <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer">Google Cloud 帳單中心</a>
+      檢視全裝置總額並設定月費預算警示。
+    </div>
+  </section>
+
+  <!-- Tools Directory -->
+  <h2 class="section-heading">🧰 所有工具</h2>
+  <div class="tools-grid">
+    <a href="./family-finance/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>🧾 邱家財務管家</h2>
+          <span class="pill pill-api">Gemini API</span>
+        </div>
+        <p>Family AI Financial Manager — manual receipt entry or Gemini AI receipt/statement scanning, Chiu family rules, de-dup, and NT$100k monthly budget.</p>
+      </div>
     </a>
-    <a href="./screen-capture-pdf/" class="block bg-gray-900 hover:bg-gray-700 rounded-xl p-5 shadow-lg transition-colors">
-      <h2 class="text-xl font-semibold">Continuous Screen Capture Tool</h2>
-      <p class="text-gray-400 text-sm mt-1">Continuously capture screenshots from any browser tab, window, or screen, detect duplicates, and export them as a PDF.</p>
+
+    <a href="./ai-checker/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>AI Doc Checker</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Upload a document or paste text to estimate how much of it reads as AI-generated — then humanize it to lower the score.</p>
+      </div>
     </a>
-    <a href="./transcriber/" class="block bg-gray-900 hover:bg-gray-700 rounded-xl p-5 shadow-lg transition-colors">
-      <h2 class="text-xl font-semibold">MP3 to Text Transcriber</h2>
-      <p class="text-gray-400 text-sm mt-1">Transcribe MP3 and other audio files to text with timestamps, using Whisper running entirely in your browser. English and Chinese supported.</p>
+
+    <a href="./screen-capture-pdf/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>Continuous Screen Capture Tool</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Continuously capture screenshots from any browser tab, window, or screen, detect duplicates, and export them as a PDF.</p>
+      </div>
     </a>
-    <a href="./family-finance/" class="block bg-gray-900 hover:bg-gray-700 rounded-xl p-5 shadow-lg transition-colors">
-      <h2 class="text-xl font-semibold">🧾 邱家財務管家</h2>
-      <p class="text-gray-400 text-sm mt-1">Family AI Financial Manager — upload receipts and card statements, Gemini extracts and categorizes them by the Chiu family rules, with de-dup and a NT$100,000 monthly budget report.</p>
+
+    <a href="./transcriber/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>MP3 to Text Transcriber</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Transcribe MP3 and other audio files to text with timestamps, using Whisper running entirely in your browser. English and Chinese supported.</p>
+      </div>
     </a>
-    <a href="./photo-splitter/" class="block bg-gray-900 hover:bg-gray-700 rounded-xl p-5 shadow-lg transition-colors">
-      <h2 class="text-xl font-semibold">✂️ Photo Splitter</h2>
-      <p class="text-gray-400 text-sm mt-1">Like AutoSplitter, in your browser — upload a scanned page with multiple photos and it auto-detects and splits them into individual files, or split by grid / equal strips. Download each piece or all as a ZIP.</p>
+
+    <a href="./photo-splitter/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>✂️ Photo Splitter</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Upload a scanned page with multiple photos and auto-detect/split them into individual files, or split by grid / equal strips. Download as ZIP.</p>
+      </div>
     </a>
-    <a href="./negotiation-tips/" class="block bg-gray-900 hover:bg-gray-700 rounded-xl p-5 shadow-lg transition-colors">
-      <h2 class="text-xl font-semibold">🤝 談判實戰手冊</h2>
-      <p class="text-gray-400 text-sm mt-1">Negotiation playbook from Liu Birong's NTUST EMBA course — 13 real-life scenarios, the five negotiation structures, and searchable links to the 談判書房 podcast.</p>
+
+    <a href="./negotiation-tips/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>🤝 談判實戰手冊</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Negotiation playbook from Liu Birong's NTUST EMBA course — 13 real-life scenarios, five negotiation structures, and searchable podcast links.</p>
+      </div>
     </a>
   </div>
+
 </div>
+
+<script>
+(function () {
+  "use strict";
+  var API = window.ShengkaeApiUsage;
+  if (!API) return;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var showAllLogs = false;
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtNum(n) {
+    return (Number(n) || 0).toLocaleString("zh-Hant-TW");
+  }
+
+  function fmtUsd(v) {
+    var n = Number(v) || 0;
+    if (n === 0) return "$0.0000";
+    if (n < 0.01) return "$" + n.toFixed(5);
+    return "$" + n.toFixed(4);
+  }
+
+  function fmtTwd(usd, rate) {
+    var twd = (Number(usd) || 0) * (Number(rate) || 32.5);
+    if (twd === 0) return "NT$0";
+    if (twd < 1) return "NT$" + twd.toFixed(2);
+    return "NT$" + Math.round(twd).toLocaleString("zh-Hant-TW");
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return "—";
+    try {
+      var d = new Date(iso);
+      var m = String(d.getMonth() + 1).padStart(2, "0");
+      var day = String(d.getDate()).padStart(2, "0");
+      var hh = String(d.getHours()).padStart(2, "0");
+      var mm = String(d.getMinutes()).padStart(2, "0");
+      return m + "/" + day + " " + hh + ":" + mm;
+    } catch (e) {
+      return iso.slice(5, 16);
+    }
+  }
+
+  function barClass(pct) {
+    return "bar-fill" + (pct >= 100 ? " over" : pct >= 80 ? " warn" : "");
+  }
+
+  function populateMonths() {
+    var sel = $("monthSelect");
+    var prev = sel.value;
+    var months = API.getAvailableMonths();
+    sel.innerHTML = months.map(function (m) {
+      return '<option value="' + esc(m) + '">' + esc(m) + "</option>";
+    }).join("");
+    if (prev && months.indexOf(prev) !== -1) sel.value = prev;
+  }
+
+  function render() {
+    populateMonths();
+    var month = $("monthSelect").value || API.currentMonthStr();
+    var sum = API.getMonthSummary(month);
+    var cfg = sum.config;
+    var guard = API.checkBudgetGuard(month);
+
+    // Populate settings inputs
+    $("capUsdInput").value = cfg.monthlyUsdCap;
+    $("capTokenInput").value = cfg.monthlyTokenCap;
+    $("rateTwdInput").value = cfg.usdToTwd;
+    $("blockOnCapInput").checked = Boolean(cfg.blockOnCap);
+
+    // Status pill
+    var badge = $("guardBadge");
+    if (guard.status === "over") {
+      badge.className = "pill pill-over";
+      badge.textContent = "● 已達預算上限（請注意超支）";
+    } else if (guard.status === "warn") {
+      badge.className = "pill pill-warn";
+      badge.textContent = "● 接近上限（≥80%）";
+    } else {
+      badge.className = "pill pill-ok";
+      badge.textContent = "● 正常（預算安全範圍內）";
+    }
+
+    // KPIs
+    var outAndThink = sum.outputTokens + sum.thinkingTokens;
+    $("kpiCost").textContent = fmtUsd(sum.estCostUsd);
+    $("kpiCostSub").textContent = "≈ " + fmtTwd(sum.estCostUsd, cfg.usdToTwd) + " / 上限 $" + cfg.monthlyUsdCap.toFixed(2) + " USD（" + Math.min(999, Math.round(guard.pctUsd)) + "%）";
+    $("costBar").style.width = Math.min(100, guard.pctUsd) + "%";
+    $("costBar").className = barClass(guard.pctUsd);
+
+    $("kpiTokens").textContent = fmtNum(sum.totalTokens);
+    $("kpiTokensSub").textContent = "輸入 " + fmtNum(sum.inputTokens) + " · 輸出/思考 " + fmtNum(outAndThink) + " / 上限 " + fmtNum(cfg.monthlyTokenCap);
+    $("tokenBar").style.width = Math.min(100, guard.pctTokens) + "%";
+    $("tokenBar").className = barClass(guard.pctTokens);
+
+    $("kpiCalls").textContent = fmtNum(sum.calls) + " 次";
+    $("kpiCallsSub").textContent = "成功 " + fmtNum(sum.okCalls) + " · 失敗 " + fmtNum(sum.errCalls);
+
+    $("monthSummaryNote").textContent = "統計月份：" + month;
+
+    // Per-tool status table
+    var toolRows = API.TOOL_REGISTRY.map(function (tool) {
+      var stats = sum.byTool[tool.id] || { calls: 0, geminiCalls: 0, sheetsCalls: 0, errCalls: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0, totalTokens: 0, estCostUsd: 0 };
+      var statusHtml = "";
+      if (tool.usesPaidApi) {
+        var info = tool.checkConfig ? tool.checkConfig() : { hasKey: false, model: "" };
+        var keyPill = info.hasKey
+          ? '<span class="pill pill-ok">已設金鑰</span>'
+          : '<span class="pill pill-neutral">未設金鑰</span>';
+        statusHtml = keyPill + ' <span class="mono" style="color:var(--text-secondary);">' + esc(info.model) + "</span>" +
+          '<span class="subtext">' + esc(tool.apiSummary) + "</span>";
+      } else {
+        statusHtml = '<span class="pill pill-neutral">本機執行</span><span class="subtext">' + esc(tool.apiSummary) + "</span>";
+      }
+
+      var callsLabel = tool.usesPaidApi
+        ? (fmtNum(stats.calls) + " 次" + (stats.sheetsCalls ? '<span class="subtext">Gemini ' + fmtNum(stats.geminiCalls) + " · Sheets " + fmtNum(stats.sheetsCalls) + "</span>" : ""))
+        : "—";
+      var ioLabel = tool.usesPaidApi
+        ? (fmtNum(stats.inputTokens) + " / " + fmtNum(stats.outputTokens + stats.thinkingTokens))
+        : "—";
+      var totalLabel = tool.usesPaidApi ? fmtNum(stats.totalTokens) : "0";
+      var costLabel = tool.usesPaidApi
+        ? (fmtUsd(stats.estCostUsd) + '<span class="subtext">≈ ' + fmtTwd(stats.estCostUsd, cfg.usdToTwd) + "</span>")
+        : '<span style="color:var(--success);">$0</span>';
+
+      return "<tr>" +
+        '<td><a class="tool-cell-link" href="' + esc(tool.href) + '">' + esc(tool.name) + "</a></td>" +
+        "<td>" + statusHtml + "</td>" +
+        '<td class="text-right num">' + callsLabel + "</td>" +
+        '<td class="text-right num">' + ioLabel + "</td>" +
+        '<td class="text-right num"><strong>' + totalLabel + "</strong></td>" +
+        '<td class="text-right num">' + costLabel + "</td>" +
+      "</tr>";
+    }).join("");
+    $("toolUsageBody").innerHTML = toolRows;
+
+    // Model breakdown chips
+    var modelKeys = Object.keys(sum.byModel);
+    if (modelKeys.length) {
+      $("modelBreakdownWrap").classList.remove("hidden");
+      $("modelChips").innerHTML = modelKeys.map(function (mk) {
+        var m = sum.byModel[mk];
+        var r = API.getRate(mk);
+        return '<div class="model-chip num">' +
+          '<strong class="mono">' + esc(mk) + "</strong> · " +
+          fmtNum(m.calls) + " 次 · " + fmtNum(m.totalTokens) + " tokens · " +
+          "<strong>" + fmtUsd(m.estCostUsd) + "</strong>" +
+          '<span class="subtext">參考費率：輸入 $' + r.input.toFixed(2) + " / 輸出 $" + r.output.toFixed(2) + "（每 1M tokens" + (r.freeTier ? " · 支援免費階級" : "") + "）</span>" +
+        "</div>";
+      }).join("");
+    } else {
+      $("modelBreakdownWrap").classList.add("hidden");
+      $("modelChips").innerHTML = "";
+    }
+
+    // Recent traffic log
+    var logs = sum.logs || [];
+    var limit = showAllLogs ? logs.length : 15;
+    var visibleLogs = logs.slice(0, limit);
+    if (!visibleLogs.length) {
+      $("recentLogBody").innerHTML = '<tr><td colspan="8" class="empty-cell">本月尚無 API 呼叫紀錄。在「邱家財務管家」拍照辨識收據或同步試算表後，流量與 Token 明細會自動顯示於此。</td></tr>';
+    } else {
+      $("recentLogBody").innerHTML = visibleLogs.map(function (l) {
+        var outStr = fmtNum(l.outputTokens) + (l.thinkingTokens > 0 ? (" (+" + fmtNum(l.thinkingTokens) + ")") : "");
+        var statusPill = l.ok
+          ? '<span class="pill pill-ok">OK</span>'
+          : '<span class="pill pill-over">ERR' + (l.status ? " " + esc(l.status) : "") + "</span>";
+        return "<tr>" +
+          '<td class="num" style="white-space:nowrap;">' + esc(fmtTime(l.ts)) + "</td>" +
+          "<td>" + esc(l.toolName) + (l.note ? '<span class="subtext">' + esc(l.note) + "</span>" : "") + "</td>" +
+          '<td><span class="mono">' + esc(l.model || l.provider) + '</span><span class="subtext">' + esc(l.provider) + "</span></td>" +
+          '<td class="text-right num">' + fmtNum(l.inputTokens) + "</td>" +
+          '<td class="text-right num">' + outStr + "</td>" +
+          '<td class="text-right num"><strong>' + fmtNum(l.totalTokens) + "</strong></td>" +
+          '<td class="text-right num">' + (l.provider === "Gemini API" ? fmtUsd(l.estCostUsd) : "$0") + "</td>" +
+          "<td>" + statusPill + "</td>" +
+        "</tr>";
+      }).join("");
+    }
+
+    if (logs.length > 15 && !showAllLogs) {
+      $("showMoreWrap").classList.remove("hidden");
+      $("showMoreBtn").textContent = "顯示本月全部 " + logs.length + " 筆紀錄";
+    } else {
+      $("showMoreWrap").classList.add("hidden");
+    }
+  }
+
+  $("monthSelect").addEventListener("change", function () { showAllLogs = false; render(); });
+  $("toggleCapBtn").addEventListener("click", function () { $("capDrawer").classList.toggle("hidden"); });
+  $("saveCapBtn").addEventListener("click", function () {
+    API.saveConfig({
+      monthlyUsdCap: $("capUsdInput").value,
+      monthlyTokenCap: $("capTokenInput").value,
+      usdToTwd: $("rateTwdInput").value,
+      blockOnCap: $("blockOnCapInput").checked
+    });
+    render();
+    $("capSavedMsg").classList.remove("hidden");
+    setTimeout(function () { $("capSavedMsg").classList.add("hidden"); }, 2000);
+  });
+  $("showMoreBtn").addEventListener("click", function () { showAllLogs = true; render(); });
+
+  $("exportUsageBtn").addEventListener("click", function () {
+    var m = $("monthSelect").value || API.currentMonthStr();
+    var csv = API.exportCsv(m);
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "api-usage-" + m + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  $("clearUsageBtn").addEventListener("click", function () {
+    if (!confirm("確定要清除此瀏覽器的所有 API 流量紀錄嗎？（不影響防超支上限設定與帳本資料）")) return;
+    API.clearLogs();
+    showAllLogs = false;
+    render();
+  });
+
+  // Live update when another tab on shengkae.github.io makes an API call
+  window.addEventListener("storage", function (e) {
+    if (e.key === "shengkae-api-usage-v1" || e.key === "chiu-finance-v1") render();
+  });
+
+  render();
+})();
+</script>
 </body>
 </html>
