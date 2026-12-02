@@ -287,6 +287,74 @@ html, body {
   color: var(--text-secondary);
 }
 
+.collapsible-block {
+  margin: 14px 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.collapsible-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.86rem;
+  transition: background-color 0.15s ease;
+}
+.collapsible-summary::-webkit-details-marker { display: none; }
+.collapsible-summary:hover { background: rgba(56, 189, 248, 0.06); }
+
+.collapsible-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.collapsible-chevron {
+  display: inline-block;
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+  font-size: 0.78rem;
+}
+.collapsible-block[open] .collapsible-chevron { transform: rotate(90deg); }
+
+.collapsible-title {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.collapsible-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.collapsible-action {
+  font-size: 0.76rem;
+  color: var(--primary);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.collapsible-block[open] .collapsible-action-open { display: none; }
+.collapsible-block:not([open]) .collapsible-action-close { display: none; }
+
+.collapsible-body {
+  border-top: 1px solid var(--border);
+  overflow-x: auto;
+}
+
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);
@@ -504,26 +572,33 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
       </div>
     </div>
 
-    <!-- Per-Tool API Status Table -->
-    <div class="subhead">
-      <h3>各工具 API 使用狀況列表</h3>
-      <span id="monthSummaryNote" class="subtext" style="margin:0;"></span>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>工具</th>
-            <th>API / 狀態</th>
-            <th class="text-right">呼叫次數</th>
-            <th class="text-right">輸入 / 輸出 Token</th>
-            <th class="text-right">總 Token</th>
-            <th class="text-right">預估費用</th>
-          </tr>
-        </thead>
-        <tbody id="toolUsageBody"></tbody>
-      </table>
-    </div>
+    <!-- Per-Tool API Status Table (collapsed to one line by default) -->
+    <details id="toolUsageDetails" class="collapsible-block">
+      <summary class="collapsible-summary">
+        <span class="collapsible-left">
+          <span class="collapsible-chevron" aria-hidden="true">▸</span>
+          <span class="collapsible-title">各工具 API 使用狀況列表</span>
+          <span id="monthSummaryNote" class="collapsible-meta num"></span>
+        </span>
+        <span class="collapsible-action collapsible-action-open">展開</span>
+        <span class="collapsible-action collapsible-action-close">收合</span>
+      </summary>
+      <div class="collapsible-body">
+        <table>
+          <thead>
+            <tr>
+              <th>工具</th>
+              <th>API / 狀態</th>
+              <th class="text-right">呼叫次數</th>
+              <th class="text-right">輸入 / 輸出 Token</th>
+              <th class="text-right">總 Token</th>
+              <th class="text-right">預估費用</th>
+            </tr>
+          </thead>
+          <tbody id="toolUsageBody"></tbody>
+        </table>
+      </div>
+    </details>
 
     <!-- Per-Model Breakdown (shown when Gemini calls exist) -->
     <div id="modelBreakdownWrap" class="hidden">
@@ -742,7 +817,9 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
     $("kpiCalls").textContent = fmtNum(sum.calls) + " 次";
     $("kpiCallsSub").textContent = "成功 " + fmtNum(sum.okCalls) + " · 失敗 " + fmtNum(sum.errCalls);
 
-    $("monthSummaryNote").textContent = "統計月份：" + month;
+    var paidCount = API.TOOL_REGISTRY.filter(function (t) { return t.usesPaidApi; }).length;
+    var localCount = API.TOOL_REGISTRY.length - paidCount;
+    $("monthSummaryNote").textContent = "· " + paidCount + " 項計費 API / " + localCount + " 項本機 $0（" + month + "）";
 
     // Per-tool status table
     var toolRows = API.TOOL_REGISTRY.map(function (tool) {
