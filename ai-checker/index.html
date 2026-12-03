@@ -644,11 +644,56 @@
     padding: 0 2px;
   }
 
+  /* Export Bar */
+  .export-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .export-primary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .export-formats {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .export-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-right: 2px;
+  }
+  .export-fmt-btn {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    padding: 5px 10px;
+  }
+  .export-fmt-btn.is-original {
+    background: var(--green-soft);
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.45);
+    font-weight: 600;
+  }
+  .export-hint {
+    margin: 8px 0 0;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+  }
+
   .toast {
     font-size: 0.82rem;
     color: var(--green);
     margin-top: 8px;
   }
+  .toast.error { color: var(--red); }
 
   .hidden { display: none !important; }
 
@@ -818,12 +863,21 @@
       <textarea id="humanizedText" class="editor" rows="9" aria-label="Humanized text (editable)"></textarea>
       <div id="diffView" class="diff-view hidden" aria-label="Diff view"></div>
 
-      <div class="btn-row">
-        <button id="copyBtn" class="btn btn-secondary">Copy text</button>
-        <button id="downloadTxtBtn" class="btn btn-secondary">Download .txt</button>
-        <button id="downloadMdBtn" class="btn btn-secondary">Download .md</button>
-        <button id="useHumanizedBtn" class="btn btn-primary">Re-check in Analyzer</button>
+      <div class="export-bar">
+        <div class="export-primary">
+          <button id="downloadSameBtn" class="btn btn-success hidden" type="button">Download same format</button>
+          <button id="copyBtn" class="btn btn-secondary" type="button">Copy text</button>
+          <button id="useHumanizedBtn" class="btn btn-primary" type="button">Re-check in Analyzer</button>
+        </div>
+        <div class="export-formats" role="group" aria-label="Export humanized text as file format">
+          <span class="export-label">Export as:</span>
+          <button class="btn btn-secondary btn-sm export-fmt-btn" data-fmt="txt" type="button">.txt</button>
+          <button class="btn btn-secondary btn-sm export-fmt-btn" data-fmt="md" type="button">.md</button>
+          <button class="btn btn-secondary btn-sm export-fmt-btn" data-fmt="docx" type="button">.docx</button>
+          <button class="btn btn-secondary btn-sm export-fmt-btn" data-fmt="pdf" type="button">.pdf</button>
+        </div>
       </div>
+      <p id="exportHint" class="export-hint hidden"></p>
       <p id="copyMsg" class="toast hidden">Copied to clipboard.</p>
     </div>
   </section>
@@ -1432,7 +1486,8 @@ function humanize(text, mode = "balanced") {
     reps.forEach(([re, rep]) => { out = out.replace(re, rep); });
 
     if (mode === "strong") {
-      out = out.replace(/——/g, "，").replace(/然而，?/g, "不過，").replace(/因此，?/g, "所以，");
+      const butWord = lang.variant === "zh-Hans" ? "不过，" : "不過，";
+      out = out.replace(/——/g, "，").replace(/然而，?/g, butWord).replace(/因此，?/g, "所以，");
     }
 
     if (mode !== "light") {
@@ -1567,6 +1622,657 @@ function computeDiff(oldText, newText, zh) {
   return merged;
 }
 
+/* ================= File Export Engine (TXT, MD, DOCX, PDF) ================= */
+function parseUploadedFileMeta(fileName) {
+  const name = String(fileName || "").trim();
+  const dot = name.lastIndexOf(".");
+  let baseName = dot > 0 ? name.slice(0, dot) : (name || "document");
+  baseName = baseName.replace(/-humanized$/i, "") || "document";
+  const ext = dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "txt";
+  let format = "txt";
+  if (ext === "docx") format = "docx";
+  else if (ext === "pdf") format = "pdf";
+  else if (ext === "md" || ext === "markdown") format = "md";
+  return { name, baseName, ext, format };
+}
+
+function getExportFilename(format, extOverride) {
+  const ext = (extOverride || format || "txt").toLowerCase();
+  const base = uploadedFile ? uploadedFile.baseName : "humanized";
+  return uploadedFile ? `${base}-humanized.${ext}` : `humanized.${ext}`;
+}
+
+/* Pure-JS ZIP (STORE, UTF-8 filenames, IEEE CRC-32) for zero-dependency .docx */
+const CRC32_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32Bytes(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC32_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function buildZipUint8Array(files) {
+  const enc = new TextEncoder();
+  const now = new Date();
+  const dosTime = ((now.getHours() & 0x1F) << 11) | ((now.getMinutes() & 0x3F) << 5) | ((now.getSeconds() >> 1) & 0x1F);
+  const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7F) << 9) | (((now.getMonth() + 1) & 0x0F) << 5) | (now.getDate() & 0x1F);
+
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const f of files) {
+    const nameBytes = enc.encode(f.name);
+    const dataBytes = f.data instanceof Uint8Array ? f.data : enc.encode(f.data);
+    const crc = crc32Bytes(dataBytes);
+    const size = dataBytes.length;
+
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lfh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+    lv.setUint16(8, 0, true);      // STORE
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true);
+    lv.setUint32(22, size, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    lfh.set(nameBytes, 30);
+
+    localParts.push(lfh, dataBytes);
+
+    const cdh = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cdh.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cdh.set(nameBytes, 46);
+
+    centralParts.push(cdh);
+    offset += lfh.length + size;
+  }
+
+  let centralSize = 0;
+  for (const p of centralParts) centralSize += p.length;
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  const totalLen = offset + centralSize + eocd.length;
+  const out = new Uint8Array(totalLen);
+  let pos = 0;
+  for (const p of localParts) { out.set(p, pos); pos += p.length; }
+  for (const p of centralParts) { out.set(p, pos); pos += p.length; }
+  out.set(eocd, pos);
+  return out;
+}
+
+function escapeXmlText(str) {
+  return String(str)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function buildDocxRunsXml(line) {
+  // Support simple **bold** inline segments cleanly
+  const parts = line.split(/(\*\*[^*]+\*\*)/g);
+  return parts.filter(Boolean).map(seg => {
+    if (seg.length > 4 && seg.startsWith("**") && seg.endsWith("**")) {
+      return `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${escapeXmlText(seg.slice(2, -2))}</w:t></w:r>`;
+    }
+    return `<w:r><w:t xml:space="preserve">${escapeXmlText(seg)}</w:t></w:r>`;
+  }).join("");
+}
+
+function parseDocumentBlocks(text) {
+  const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  const blocks = [];
+  for (const raw of lines) {
+    const t = raw.trim();
+    if (!t) continue;
+    let m;
+    if ((m = t.match(/^#\s+(.+)/))) {
+      blocks.push({ type: "h1", text: m[1].trim() });
+    } else if ((m = t.match(/^##\s+(.+)/))) {
+      blocks.push({ type: "h2", text: m[1].trim() });
+    } else if ((m = t.match(/^#{3,6}\s+(.+)/))) {
+      blocks.push({ type: "h3", text: m[1].trim() });
+    } else if ((m = t.match(/^[-*•]\s+(.+)/))) {
+      blocks.push({ type: "bullet", text: m[1].trim() });
+    } else if (isHeading(t) && tokensOf(t).length <= 28) {
+      blocks.push({ type: "h2", text: t });
+    } else {
+      blocks.push({ type: "p", text: t });
+    }
+  }
+  return blocks;
+}
+
+function buildDocxBytes(text) {
+  const lang = detectLanguage(text);
+  const eastAsiaFont = lang.variant === "zh-Hans" ? "Microsoft YaHei" : "Microsoft JhengHei";
+  const blocks = parseDocumentBlocks(text);
+
+  const paragraphsXml = blocks.map(b => {
+    if (b.type === "h1" || b.type === "h2" || b.type === "h3") {
+      const styleId = b.type === "h1" ? "Heading1" : b.type === "h2" ? "Heading2" : "Heading3";
+      return `<w:p><w:pPr><w:pStyle w:val="${styleId}"/></w:pPr>${buildDocxRunsXml(b.text)}</w:p>`;
+    }
+    if (b.type === "bullet") {
+      return `<w:p><w:pPr><w:ind w:left="360" w:hanging="240"/></w:pPr>${buildDocxRunsXml("• " + b.text)}</w:p>`;
+    }
+    return `<w:p>${buildDocxRunsXml(b.text)}</w:p>`;
+  }).join("");
+
+  const contentTypes =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+    `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+    `<Default Extension="xml" ContentType="application/xml"/>` +
+    `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
+    `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>` +
+    `</Types>`;
+
+  const rootRels =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>` +
+    `</Relationships>`;
+
+  const docRels =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+    `</Relationships>`;
+
+  const stylesXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+    `<w:docDefaults><w:rPrDefault><w:rPr>` +
+    `<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="${eastAsiaFont}" w:cs="Calibri"/>` +
+    `<w:sz w:val="22"/><w:szCs w:val="22"/>` +
+    `</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>` +
+    `<w:spacing w:after="160" w:line="276" w:lineRule="auto"/>` +
+    `</w:pPr></w:pPrDefault></w:docDefaults>` +
+    `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>` +
+    `<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>` +
+    `<w:pPr><w:keepNext/><w:spacing w:before="280" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:style>` +
+    `<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>` +
+    `<w:pPr><w:keepNext/><w:spacing w:before="220" w:after="100"/></w:pPr><w:rPr><w:b/><w:sz w:val="27"/><w:szCs w:val="27"/></w:rPr></w:style>` +
+    `<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>` +
+    `<w:pPr><w:keepNext/><w:spacing w:before="180" w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr></w:style>` +
+    `</w:styles>`;
+
+  const documentXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+    `<w:body>${paragraphsXml || "<w:p/>"}` +
+    `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>` +
+    `</w:body></w:document>`;
+
+  return buildZipUint8Array([
+    { name: "[Content_Types].xml", data: contentTypes },
+    { name: "_rels/.rels", data: rootRels },
+    { name: "word/_rels/document.xml.rels", data: docRels },
+    { name: "word/styles.xml", data: stylesXml },
+    { name: "word/document.xml", data: documentXml }
+  ]);
+}
+
+function buildDocxBlob(text) {
+  const bytes = buildDocxBytes(text);
+  return new Blob([bytes], {
+    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  });
+}
+
+/* Pure-JS PDF Writer: Vector Helvetica PDF for Latin + High-DPI Canvas & /ActualText PDF for CJK/Unicode */
+const WINANSI_SPECIAL = {
+  0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85,
+  0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A,
+  0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E, 0x2018: 0x91, 0x2019: 0x92,
+  0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+  0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C,
+  0x017E: 0x9E, 0x0178: 0x9F
+};
+
+function charToWinAnsi(code) {
+  if (code >= 0x20 && code <= 0x7E) return code;
+  if (code >= 0xA0 && code <= 0xFF) return code;
+  if (Object.prototype.hasOwnProperty.call(WINANSI_SPECIAL, code)) return WINANSI_SPECIAL[code];
+  return -1;
+}
+
+function canEncodeWinAnsi(text) {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 0x0A || code === 0x0D || code === 0x09) continue;
+    if (charToWinAnsi(code) === -1) return false;
+  }
+  return true;
+}
+
+function encodeWinAnsiPdfLiteral(str) {
+  let out = "(";
+  for (let i = 0; i < str.length; i++) {
+    const b = charToWinAnsi(str.charCodeAt(i));
+    if (b === -1) { out += "?"; continue; }
+    if (b === 0x28 || b === 0x29 || b === 0x5C) out += "\\" + String.fromCharCode(b);
+    else if (b >= 0x80) out += "\\" + b.toString(8).padStart(3, "0");
+    else out += String.fromCharCode(b);
+  }
+  return out + ")";
+}
+
+function toPdfUtf16Hex(str) {
+  let hex = "FEFF";
+  for (let i = 0; i < str.length; i++) {
+    hex += str.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0");
+  }
+  return "<" + hex + ">";
+}
+
+function estimateHelveticaWidth(str, fontSize, bold) {
+  const scale = bold ? 1.05 : 1.0;
+  let units = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if ("ilIj!.,;:|'` ".includes(ch)) units += 0.28;
+    else if ("ftfr()[]{}\"-–‘’".includes(ch)) units += 0.36;
+    else if ("mwMW@%—…".includes(ch)) units += 0.86;
+    else if (ch >= "A" && ch <= "Z") units += 0.68;
+    else units += 0.54;
+  }
+  return units * fontSize * scale;
+}
+
+function wrapLatinText(str, maxWidth, fontSize, bold) {
+  const words = str.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const candidate = line ? line + " " + w : w;
+    if (estimateHelveticaWidth(candidate, fontSize, bold) <= maxWidth) {
+      line = candidate;
+    } else {
+      if (line) lines.push(line);
+      // Break an overly long single word/URL if needed
+      if (estimateHelveticaWidth(w, fontSize, bold) > maxWidth) {
+        let part = "";
+        for (const ch of w) {
+          if (part && estimateHelveticaWidth(part + ch, fontSize, bold) > maxWidth) {
+            lines.push(part);
+            part = ch;
+          } else {
+            part += ch;
+          }
+        }
+        line = part;
+      } else {
+        line = w;
+      }
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [""];
+}
+
+function assemblePdfBinary(objects) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  let offset = 0;
+  const pushAscii = s => {
+    const b = enc.encode(s);
+    chunks.push(b);
+    offset += b.length;
+  };
+  const pushBytes = b => {
+    chunks.push(b);
+    offset += b.length;
+  };
+
+  pushAscii("%PDF-1.4\n");
+  pushBytes(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+  const offsets = new Array(objects.length + 1).fill(0);
+  for (let i = 0; i < objects.length; i++) {
+    offsets[i + 1] = offset;
+    pushAscii(`${i + 1} 0 obj\n`);
+    const obj = objects[i];
+    if (typeof obj === "string") {
+      pushAscii(obj + "\n");
+    } else {
+      pushAscii(obj.dict + "\nstream\n");
+      pushBytes(obj.stream);
+      pushAscii("\nendstream\n");
+    }
+    pushAscii("endobj\n");
+  }
+
+  const xrefPos = offset;
+  pushAscii(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
+  for (let i = 1; i <= objects.length; i++) {
+    pushAscii(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
+  }
+  pushAscii(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+
+  const out = new Uint8Array(offset);
+  let pos = 0;
+  for (const c of chunks) { out.set(c, pos); pos += c.length; }
+  return out;
+}
+
+function buildVectorPdfBytes(text) {
+  const PAGE_W = 595.28, PAGE_H = 841.89;
+  const ML = 56, MR = 56, MT = 58, MB = 58;
+  const maxW = PAGE_W - ML - MR;
+  const blocks = parseDocumentBlocks(text);
+
+  const pages = [[]];
+  let y = PAGE_H - MT;
+  const ensureSpace = need => {
+    if (y - need < MB) {
+      pages.push([]);
+      y = PAGE_H - MT;
+    }
+  };
+
+  for (const b of blocks) {
+    const clean = b.text.replace(/\*\*([^*]+)\*\*/g, "$1");
+    const isH1 = b.type === "h1", isH2 = b.type === "h2", isH3 = b.type === "h3";
+    const isBullet = b.type === "bullet";
+    const bold = isH1 || isH2 || isH3;
+    const fontSize = isH1 ? 17 : isH2 ? 14 : isH3 ? 12 : 11;
+    const lineH = fontSize * 1.48;
+    const beforeGap = isH1 ? 10 : isH2 ? 8 : isH3 ? 6 : 0;
+    const afterGap = isH1 ? 7 : isH2 ? 6 : isBullet ? 4 : 8;
+    const indent = isBullet ? 14 : 0;
+
+    if (pages[pages.length - 1].length > 0 && beforeGap) {
+      y -= beforeGap;
+    }
+    const wrapped = wrapLatinText(clean, maxW - indent, fontSize, bold);
+    wrapped.forEach((line, idx) => {
+      ensureSpace(lineH);
+      const x = ML + (isBullet && idx > 0 ? indent : 0);
+      const drawText = isBullet && idx === 0 ? "•  " + line : line;
+      pages[pages.length - 1].push({
+        x, y: y - fontSize, font: bold ? "F2" : "F1", size: fontSize, text: drawText
+      });
+      y -= lineH;
+    });
+    y -= afterGap;
+  }
+
+  const enc = new TextEncoder();
+  const totalPages = pages.length;
+  // Objects: 1=Catalog, 2=Pages, 3=Helvetica, 4=Helvetica-Bold, then per page (Page + Stream)
+  const objects = [];
+  const pageIds = [];
+  for (let i = 0; i < totalPages; i++) pageIds.push(5 + i * 2);
+
+  objects.push(`<< /Type /Catalog /Pages 2 0 R >>`);
+  objects.push(`<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${totalPages} >>`);
+  objects.push(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`);
+  objects.push(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`);
+
+  pages.forEach((items, idx) => {
+    const cmds = ["0.07 0.09 0.15 rg"];
+    for (const it of items) {
+      cmds.push(`BT /${it.font} ${it.size} Tf 1 0 0 1 ${it.x.toFixed(2)} ${it.y.toFixed(2)} Tm ${encodeWinAnsiPdfLiteral(it.text)} Tj ET`);
+    }
+    const footer = `${idx + 1} / ${totalPages}`;
+    const fw = estimateHelveticaWidth(footer, 9, false);
+    cmds.push(`0.45 0.50 0.58 rg BT /F1 9 Tf 1 0 0 1 ${((PAGE_W - fw) / 2).toFixed(2)} 28.00 Tm ${encodeWinAnsiPdfLiteral(footer)} Tj ET`);
+
+    const streamBytes = enc.encode(cmds.join("\n"));
+    const pageObjId = 5 + idx * 2;
+    const contentObjId = pageObjId + 1;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] ` +
+      `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObjId} 0 R >>`
+    );
+    objects.push({ dict: `<< /Length ${streamBytes.length} >>`, stream: streamBytes });
+  });
+
+  return assemblePdfBinary(objects);
+}
+
+const NO_LINE_START_PUNCT = /^[，。！？；：、」』）】》.,!?;:)\]]/;
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  // Tokenize into Latin words, spaces, or individual CJK/other chars for clean mixed wrapping
+  const units = text.match(/[A-Za-z0-9'’-]+|\s+|./g) || [];
+  const lines = [];
+  let cur = "";
+  for (const u of units) {
+    if (!cur && /^\s+$/.test(u)) continue;
+    const test = cur + u;
+    if (ctx.measureText(test).width <= maxWidth) {
+      cur = test;
+    } else if (!cur) {
+      // Single long Latin token — split char-by-char
+      let part = "";
+      for (const ch of u) {
+        if (part && ctx.measureText(part + ch).width > maxWidth) {
+          lines.push(part);
+          part = ch;
+        } else {
+          part += ch;
+        }
+      }
+      cur = part;
+    } else if (NO_LINE_START_PUNCT.test(u) && cur.length > 1) {
+      // Avoid dangling punctuation at line start by allowing slight overhang
+      lines.push(cur + u);
+      cur = "";
+    } else {
+      lines.push(cur.trimEnd());
+      cur = /^\s+$/.test(u) ? "" : u;
+    }
+  }
+  if (cur.trimEnd()) lines.push(cur.trimEnd());
+  return lines.length ? lines : [""];
+}
+
+function dataUrlToUint8Array(dataUrl) {
+  const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function buildCanvasPdfBytes(text, lang) {
+  const PAGE_W = 595.28, PAGE_H = 841.89;
+  const SCALE = 2.5;
+  const CW = Math.round(PAGE_W * SCALE), CH = Math.round(PAGE_H * SCALE);
+  const ML = 56, MR = 56, MT = 58, MB = 58;
+  const maxW = PAGE_W - ML - MR;
+  const fontStack = lang.variant === "zh-Hans"
+    ? '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", "Inter", sans-serif'
+    : '"PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Hiragino Sans CNS", "Inter", sans-serif';
+
+  const canvas = document.createElement("canvas");
+  canvas.width = CW;
+  canvas.height = CH;
+  const ctx = canvas.getContext("2d");
+
+  const blocks = parseDocumentBlocks(text);
+  const pages = [[]];
+  let y = MT;
+  const ensureSpace = need => {
+    if (y + need > PAGE_H - MB) {
+      pages.push([]);
+      y = MT;
+    }
+  };
+
+  for (const b of blocks) {
+    const clean = b.text.replace(/\*\*([^*]+)\*\*/g, "$1");
+    const isH1 = b.type === "h1", isH2 = b.type === "h2", isH3 = b.type === "h3";
+    const isBullet = b.type === "bullet";
+    const bold = isH1 || isH2 || isH3;
+    const fontSize = isH1 ? 17 : isH2 ? 14 : isH3 ? 12 : 11;
+    const lineH = fontSize * 1.62;
+    const beforeGap = isH1 ? 10 : isH2 ? 8 : isH3 ? 6 : 0;
+    const afterGap = isH1 ? 7 : isH2 ? 6 : isBullet ? 4 : 8;
+    const indent = isBullet ? 14 : 0;
+
+    ctx.font = `${bold ? "700" : "400"} ${fontSize}px ${fontStack}`;
+    if (pages[pages.length - 1].length > 0 && beforeGap) y += beforeGap;
+
+    const wrapped = wrapCanvasText(ctx, clean, maxW - indent);
+    wrapped.forEach((line, idx) => {
+      ensureSpace(lineH);
+      const x = ML + (isBullet && idx > 0 ? indent : 0);
+      const drawText = isBullet && idx === 0 ? "•  " + line : line;
+      pages[pages.length - 1].push({ x, y, fontSize, bold, text: drawText });
+      y += lineH;
+    });
+    y += afterGap;
+  }
+
+  const totalPages = pages.length;
+  const enc = new TextEncoder();
+  const objects = [];
+  const pageIds = [];
+  // Objects: 1=Catalog, 2=Pages, 3=Helvetica (for invisible ActualText layer), then 3 objects per page (Page, Image, Content)
+  for (let i = 0; i < totalPages; i++) pageIds.push(4 + i * 3);
+
+  objects.push(`<< /Type /Catalog /Pages 2 0 R >>`);
+  objects.push(`<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${totalPages} >>`);
+  objects.push(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`);
+
+  pages.forEach((items, idx) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, CW, CH);
+    ctx.scale(SCALE, SCALE);
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#111827";
+
+    for (const it of items) {
+      ctx.font = `${it.bold ? "700" : "400"} ${it.fontSize}px ${fontStack}`;
+      ctx.fillText(it.text, it.x, it.y);
+    }
+
+    // Page footer number
+    const footer = `${idx + 1} / ${totalPages}`;
+    ctx.font = `400 9px ${fontStack}`;
+    ctx.fillStyle = "#64748b";
+    const fw = ctx.measureText(footer).width;
+    ctx.fillText(footer, (PAGE_W - fw) / 2, PAGE_H - 34);
+
+    const jpegBytes = dataUrlToUint8Array(canvas.toDataURL("image/jpeg", 0.92));
+
+    // Draw full-page JPEG + invisible /ActualText layer so PDF.js & screen readers can read Unicode text
+    const cmds = [`q ${PAGE_W} 0 0 ${PAGE_H} 0 0 cm /Im1 Do Q`, "BT 3 Tr"];
+    for (const it of items) {
+      const pdfY = PAGE_H - it.y - it.fontSize;
+      cmds.push(
+        `/F1 ${it.fontSize} Tf 1 0 0 1 ${it.x.toFixed(2)} ${pdfY.toFixed(2)} Tm ` +
+        `/Span << /ActualText ${toPdfUtf16Hex(it.text)} >> BDC ( ) Tj EMC`
+      );
+    }
+    cmds.push("ET");
+    const contentBytes = enc.encode(cmds.join("\n"));
+
+    const pageObjId = 4 + idx * 3;
+    const imgObjId = pageObjId + 1;
+    const contentObjId = pageObjId + 2;
+
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] ` +
+      `/Resources << /XObject << /Im1 ${imgObjId} 0 R >> /Font << /F1 3 0 R >> >> /Contents ${contentObjId} 0 R >>`
+    );
+    objects.push({
+      dict: `<< /Type /XObject /Subtype /Image /Width ${CW} /Height ${CH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>`,
+      stream: jpegBytes
+    });
+    objects.push({ dict: `<< /Length ${contentBytes.length} >>`, stream: contentBytes });
+  });
+
+  return assemblePdfBinary(objects);
+}
+
+function buildPdfBlob(text) {
+  const lang = detectLanguage(text);
+  const bytes = canEncodeWinAnsi(text) ? buildVectorPdfBytes(text) : buildCanvasPdfBytes(text, lang);
+  return new Blob([bytes], { type: "application/pdf" });
+}
+
+/* Improved PDF.js text extractor that preserves paragraph breaks without splitting CJK chars */
+function extractPdfPageText(items) {
+  let out = "";
+  let lastY = null;
+  let lastH = 12;
+  for (const it of items) {
+    const str = it.str;
+    if (!str) {
+      if (it.hasEOL && out && !out.endsWith("\n")) out += "\n";
+      continue;
+    }
+    const y = it.transform ? it.transform[5] : null;
+    const h = (it.transform && Math.abs(it.transform[3])) ? Math.abs(it.transform[3]) : lastH;
+    if (lastY !== null && y !== null) {
+      const dy = Math.abs(y - lastY);
+      if (dy > h * 1.65) {
+        out = out.trimEnd() + "\n\n";
+      } else if (dy > h * 0.55) {
+        const trimmed = out.trimEnd();
+        const startsList = /^([-*•]|\d+[.)、]|[一二三四五六七八九十]+[、.])\s*/.test(str.trim());
+        if (startsList || /[。！？.!?:：]$/.test(trimmed)) {
+          out = trimmed + "\n";
+        } else if (trimmed && !/[\u4e00-\u9fff]$/.test(trimmed) && !/^[\u4e00-\u9fff]/.test(str)) {
+          out = trimmed + " ";
+        }
+      } else if (out && !/\s$/.test(out) && !/^\s/.test(str) && !/[\u4e00-\u9fff]$/.test(out) && !/^[\u4e00-\u9fff]/.test(str)) {
+        out += " ";
+      }
+    }
+    out += str;
+    if (y !== null) { lastY = y; lastH = h; }
+  }
+  return out.trim();
+}
+
 /* ================= UI Wiring ================= */
 const $ = id => document.getElementById(id);
 const inputText = $("inputText");
@@ -1581,6 +2287,28 @@ let lastText = "";
 let activePhraseFilter = null;
 let humanizerMode = "balanced";
 let humanizedBeforeScore = null;
+let uploadedFile = null;
+
+function updateExportControls() {
+  const sameBtn = $("downloadSameBtn");
+  const hint = $("exportHint");
+  const fmtBtns = document.querySelectorAll(".export-fmt-btn");
+  fmtBtns.forEach(btn => btn.classList.remove("is-original"));
+
+  if (uploadedFile) {
+    const outName = getExportFilename(uploadedFile.format, uploadedFile.ext);
+    sameBtn.textContent = `Download .${uploadedFile.ext} (same format)`;
+    sameBtn.title = `Export as ${outName}`;
+    sameBtn.classList.remove("hidden");
+    hint.textContent = `Uploaded: ${uploadedFile.name} → exports as ${outName}`;
+    hint.classList.remove("hidden");
+    const matchBtn = document.querySelector(`.export-fmt-btn[data-fmt="${uploadedFile.format}"]`);
+    if (matchBtn) matchBtn.classList.add("is-original");
+  } else {
+    sameBtn.classList.add("hidden");
+    hint.classList.add("hidden");
+  }
+}
 
 function refreshStats() {
   const text = inputText.value;
@@ -1639,18 +2367,22 @@ async function readFile(file) {
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
         const content = await page.getTextContent();
-        pages.push(content.items.map(it => it.str).join(" "));
+        pages.push(extractPdfPageText(content.items));
       }
-      text = pages.join("\n\n");
+      text = pages.filter(Boolean).join("\n\n");
     } else {
       text = await file.text();
     }
     inputText.value = text.trim();
+    uploadedFile = parseUploadedFileMeta(file.name);
+    updateExportControls();
     const lang = detectLanguage(inputText.value);
     const cnt = wordCount(inputText.value);
     nameEl.textContent = "Loaded: " + file.name + " (" + cnt.toLocaleString() + (lang.zh ? " 字" : " words") + ")";
     refreshStats();
   } catch (err) {
+    uploadedFile = null;
+    updateExportControls();
     nameEl.classList.add("error");
     nameEl.textContent = "Could not read " + file.name + " — try a .txt, .md, .docx, or text-based .pdf file.";
   }
@@ -1659,6 +2391,8 @@ async function readFile(file) {
 $("clearBtn").addEventListener("click", () => {
   inputText.value = "";
   fileInput.value = "";
+  uploadedFile = null;
+  updateExportControls();
   $("fileName").classList.add("hidden");
   $("results").classList.add("hidden");
   $("humanizer").classList.add("hidden");
@@ -1668,12 +2402,20 @@ $("clearBtn").addEventListener("click", () => {
 });
 
 $("sampleEnBtn").addEventListener("click", () => {
+  uploadedFile = null;
+  fileInput.value = "";
+  $("fileName").classList.add("hidden");
+  updateExportControls();
   inputText.value = "In today's fast-paced world, it is important to note that artificial intelligence plays a crucial role in the ever-evolving landscape of modern business. Furthermore, organizations leverage cutting-edge technology to facilitate seamless operations — ultimately unlocking new efficiencies across teams. Moreover, it is worth noting that a comprehensive approach underscores the significance of robust systems. In conclusion, it is evident that AI is a game-changer. Additionally, the rich tapestry of innovation continues to expand. As a result, companies must navigate the complexities of this multifaceted environment. Ultimately, harnessing the power of AI will revolutionize the way we work.";
   refreshStats();
   runAnalyze();
 });
 
 $("sampleZhBtn").addEventListener("click", () => {
+  uploadedFile = null;
+  fileInput.value = "";
+  $("fileName").classList.add("hidden");
+  updateExportControls();
   inputText.value = "在當今快速發展的現代社會中，值得注意的是，人工智慧在各個領域都扮演著重要角色。首先，企業透過深入分析數據來進一步提升營運效率，這對長期競爭力至關重要。其次，與此同時，數位轉型也面臨新的挑戰，組織必須在很大程度上調整內部流程。此外，不僅如此，跨部門協作同樣發揮重要作用，從長遠來看將產生深遠影響。總而言之，綜上所述，展望未來，人工智慧的應用值得期待，顯而易見地將為產業迎來新的機遇。";
   refreshStats();
   runAnalyze();
@@ -1978,6 +2720,16 @@ function renderDiffView(original, rewritten) {
   }).join("");
 }
 
+let toastTimer = null;
+function showHumanizerToast(msg, isError = false) {
+  const el = $("copyMsg");
+  el.textContent = msg;
+  el.classList.toggle("error", isError);
+  el.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 3000);
+}
+
 $("humanizeBtn").addEventListener("click", () => {
   const original = inputText.value;
   const before = currentAnalysis && lastText === original ? currentAnalysis.score : analyze(original).score;
@@ -1987,6 +2739,7 @@ $("humanizeBtn").addEventListener("click", () => {
   $("humanizedWrap").classList.remove("hidden");
   updateHumanizerDelta(before, after);
   renderDiffView(original, out);
+  updateExportControls();
   $("copyMsg").classList.add("hidden");
 });
 
@@ -2017,21 +2770,57 @@ $("viewDiffBtn").addEventListener("click", () => {
 $("copyBtn").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("humanizedText").value); }
   catch (e) { $("humanizedText").select(); document.execCommand("copy"); }
-  $("copyMsg").classList.remove("hidden");
-  setTimeout(() => $("copyMsg").classList.add("hidden"), 2500);
+  showHumanizerToast("Copied to clipboard.");
 });
 
-function downloadText(filename, content) {
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+function downloadBlob(filename, blob) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-$("downloadTxtBtn").addEventListener("click", () => downloadText("humanized.txt", $("humanizedText").value));
-$("downloadMdBtn").addEventListener("click", () => downloadText("humanized.md", $("humanizedText").value));
+function exportHumanizedAs(format, extOverride) {
+  const text = $("humanizedText").value;
+  if (!text.trim()) {
+    showHumanizerToast("Nothing to export — humanized text is empty.", true);
+    return;
+  }
+  const filename = getExportFilename(format, extOverride);
+  try {
+    let blob;
+    if (format === "docx") {
+      blob = buildDocxBlob(text);
+    } else if (format === "pdf") {
+      blob = buildPdfBlob(text);
+    } else if (format === "md") {
+      blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    } else {
+      blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    }
+    downloadBlob(filename, blob);
+    showHumanizerToast("Exported " + filename);
+  } catch (err) {
+    showHumanizerToast("Export failed: " + (err && err.message ? err.message : "unexpected error"), true);
+  }
+}
+
+$("downloadSameBtn").addEventListener("click", () => {
+  if (!uploadedFile) return;
+  exportHumanizedAs(uploadedFile.format, uploadedFile.ext);
+});
+
+document.querySelectorAll(".export-fmt-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const fmt = btn.dataset.fmt;
+    const extOverride = uploadedFile && uploadedFile.format === fmt ? uploadedFile.ext : fmt;
+    exportHumanizedAs(fmt, extOverride);
+  });
+});
 
 $("useHumanizedBtn").addEventListener("click", () => {
   inputText.value = $("humanizedText").value;
@@ -2040,6 +2829,7 @@ $("useHumanizedBtn").addEventListener("click", () => {
   window.scrollTo({ top: $("results").offsetTop - 20, behavior: "smooth" });
 });
 
+updateExportControls();
 refreshStats();
 </script>
 </body>
