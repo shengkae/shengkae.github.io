@@ -29,19 +29,11 @@
   var TOOL_REGISTRY = [
     {
       id: "family-finance",
-      name: "🧾 邱家財務管家",
+      name: "🧾 邱家記帳本",
       href: "./family-finance/",
       usesPaidApi: true,
       providers: ["Gemini API", "Google Sheets API"],
-      apiSummary: "Gemini API（收據辨識，依 Token 計費）· Sheets API（免費）",
-      checkConfig: function () {
-        try {
-          var s = JSON.parse(localStorage.getItem("chiu-finance-v1") || "{}");
-          return { hasKey: Boolean(s && s.apiKey), model: (s && s.model) || "gemini-3-flash-preview" };
-        } catch (e) {
-          return { hasKey: false, model: "gemini-3-flash-preview" };
-        }
-      }
+      apiSummary: "手動記帳 $0 · 選用 Gemini AI 辨識（依 Token 計費）"
     },
     {
       id: "ai-checker",

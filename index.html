@@ -836,11 +836,7 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
       var stats = sum.byTool[tool.id] || { calls: 0, geminiCalls: 0, sheetsCalls: 0, errCalls: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0, totalTokens: 0, estCostUsd: 0 };
       var statusHtml = "";
       if (tool.usesPaidApi) {
-        var info = tool.checkConfig ? tool.checkConfig() : { hasKey: false, model: "" };
-        var keyPill = info.hasKey
-          ? '<span class="pill pill-ok">已設金鑰</span>'
-          : '<span class="pill pill-neutral">未設金鑰</span>';
-        statusHtml = keyPill + ' <span class="mono" style="color:var(--text-secondary);">' + esc(info.model) + "</span>" +
+        statusHtml = '<span class="pill pill-api">選用 Gemini API</span>' +
           '<span class="subtext">' + esc(tool.apiSummary) + "</span>";
       } else {
         statusHtml = '<span class="pill pill-neutral">本機執行</span><span class="subtext">' + esc(tool.apiSummary) + "</span>";
@@ -956,7 +952,7 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
 
   // Live update when another tab on shengkae.github.io makes an API call
   window.addEventListener("storage", function (e) {
-    if (e.key === "shengkae-api-usage-v1" || e.key === "chiu-finance-v1") render();
+    if (e.key === "shengkae-api-usage-v1") render();
   });
 
   render();
