@@ -82,6 +82,14 @@
       usesPaidApi: false,
       providers: [],
       apiSummary: "純靜態網頁知識庫 · 無外部 API 費用"
+    },
+    {
+      id: "video2audio",
+      name: "🎵 影片轉MP3：擷取音訊 (Android)",
+      href: "./video2audio/",
+      usesPaidApi: false,
+      providers: [],
+      apiSummary: "Android 本機離線 App · 無外部 API 費用"
     }
   ];
 

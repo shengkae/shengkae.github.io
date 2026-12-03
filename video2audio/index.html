@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="影片轉MP3：擷取音訊 Android 離線 App 下載與安裝說明（video2audio.apk）。支援 MP3、M4A 無損複製、WAV 與 0.1 秒精準剪輯。" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';" />
+<title>影片轉MP3：擷取音訊 (video2audio.apk) — Shengkae's Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-elevated: #263449;
+  --surface-subtle: #151f32;
+  --border: #334155;
+  --border-strong: #475569;
+  --text: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --primary: #38bdf8;
+  --primary-hover: #0ea5e9;
+  --primary-soft: rgba(56, 189, 248, 0.14);
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.14);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.15);
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Plus Jakarta Sans", "Noto Sans TC", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 28px 18px 64px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-bottom: 18px;
+  transition: color 0.15s ease;
+}
+.back-link:hover { color: var(--primary); }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #ec4899 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.35);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill-ok { background: var(--success-soft); color: var(--success); }
+.pill-api { background: var(--primary-soft); color: var(--primary); }
+.pill-neutral { background: rgba(148, 163, 184, 0.14); color: var(--text-secondary); }
+
+.download-box {
+  margin-top: 22px;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.download-meta {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.download-meta strong {
+  display: block;
+  font-size: 0.96rem;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.btn-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--primary-hover);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 12px 22px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  border: 1px solid var(--primary-hover);
+  transition: all 0.15s ease;
+}
+.btn-download:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #0f172a;
+  transform: translateY(-1px);
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+@media (max-width: 620px) {
+  .feature-grid { grid-template-columns: 1fr; }
+}
+
+.feature-item {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+.feature-item h3 {
+  margin: 0 0 4px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.feature-item p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 13px 16px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.notice {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(52, 211, 153, 0.09);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  background: rgba(148, 163, 184, 0.14);
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--text);
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <a href="../" class="back-link">← 返回 Shengkae's Tools</a>
+
+  <section class="panel">
+    <div class="hero-top">
+      <div class="title-row">
+        <div class="app-icon" aria-hidden="true">🎵</div>
+        <div>
+          <h1>影片轉MP3：擷取音訊</h1>
+          <p class="subtitle">專為 Android 打造的輕量、100% 本機離線影片音訊擷取工具</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="badges">
+      <span class="pill pill-ok">● 100% 離線處理 · 無廣告</span>
+      <span class="pill pill-api">Android 8.0+ (API 26+)</span>
+      <span class="pill pill-neutral">版本 v1.0.0</span>
+      <span class="pill pill-neutral">檔案大小：約 19.2 MB</span>
+    </div>
+
+    <div class="download-box">
+      <div class="download-meta">
+        <strong>video2audio.apk</strong>
+        <span>點擊右側按鈕即可直接下載 Android 安裝檔，所有轉換皆於手機本機執行，絕不上傳影片。</span>
+      </div>
+      <a href="./video2audio.apk" download="video2audio.apk" class="btn-download">⬇️ 下載 video2audio.apk</a>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>✨ 主要功能特色</h2>
+    <div class="feature-grid">
+      <div class="feature-item">
+        <h3>🎧 多種音訊格式與品質</h3>
+        <p>支援 <strong>MP3（128 / 192 / 320 kbps）</strong>、<strong>M4A</strong> 與無壓縮 <strong>WAV</strong>；若原影片為 AAC 音軌，M4A 模式將自動直接無損極速複製。</p>
+      </div>
+      <div class="feature-item">
+        <h3>✂️ 0.1 秒精準剪輯與試聽</h3>
+        <p>拖曳時間軸後可使用 <code>-0.1s</code> / <code>+0.1s</code> 微調起訖點，並支援即時試聽選取片段、淡入淡出與立體聲／單聲道切換。</p>
+      </div>
+      <div class="feature-item">
+        <h3>📤 系統分享與批次轉換</h3>
+        <p>可從相簿、檔案管理員、LINE 或 WhatsApp 直接點選「分享」傳入單部或多部影片，快速批次擷取音訊。</p>
+      </div>
+      <div class="feature-item">
+        <h3>📁 透明儲存與內建播放庫</h3>
+        <p>轉出的檔案統一存放於手機 <code>Music › VideoToMP3</code> 資料夾，App 內建播放器並支援分享、重新命名、用其他 App 開啟與刪除。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>📲 下載與安裝教學</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-num">1</span>
+        <div>以 Android 手機瀏覽器開啟本頁，點擊上方 <strong>「下載 video2audio.apk」</strong> 按鈕，等待檔案下載完成。</div>
+      </li>
+      <li>
+        <span class="step-num">2</span>
+        <div>點擊瀏覽器下載完成通知，或開啟手機的「檔案管理員 › 下載（Downloads）」資料夾，點選 <code>video2audio.apk</code>。</div>
+      </li>
+      <li>
+        <span class="step-num">3</span>
+        <div>若系統跳出安全提示（不允許安裝來自此來源的未知應用程式），請點擊 <strong>「設定」</strong> → 開啟 <strong>「允許來自此來源」</strong> 後返回。</div>
+      </li>
+      <li>
+        <span class="step-num">4</span>
+        <div>點選 <strong>「安裝」</strong> 即可完成。開啟「影片轉MP3」App 後，直接挑選影片（或從相簿分享至本 App）即可離線擷取音訊。</div>
+      </li>
+    </ol>
+
+    <div class="notice">
+      🔒 <strong>隱私與權限說明：</strong>Android 10 以上系統採用官方 Photo Picker 與媒體庫介面，無須授予敏感儲存權限即可選取影片並儲存至 <code>Music/VideoToMP3</code>；原影片檔絕不會被修改或上傳。
+    </div>
+  </section>
+</div>
+</body>
+</html>
