@@ -2247,6 +2247,203 @@ if (songSearchInput) {
   });
 }
 
+// ==========================================================================
+// 11. Uploadable Birthday Cover Photo (Click / Drag-and-Drop / Local Persist)
+// ==========================================================================
+const LS_COVER_PHOTO = "video2audio-cover-photo-v1";
+const DEFAULT_COVER_SRC = "./birthday-gift-art.jpg";
+const DEFAULT_COVER_CAPTION = "祝親愛的媽媽福壽安康";
+const COVER_POSITIONS = [
+  { css: "center 22%", label: "構圖：偏上" },
+  { css: "center 50%", label: "構圖：置中" },
+  { css: "center 78%", label: "構圖：偏下" },
+];
+
+const coverDropZone = $("coverDropZone");
+const coverArtFrame = $("coverArtFrame");
+const coverPhotoImg = $("coverPhotoImg");
+const coverPhotoInput = $("coverPhotoInput");
+const uploadCoverBtn = $("uploadCoverBtn");
+const cycleCoverPosBtn = $("cycleCoverPosBtn");
+const resetCoverBtn = $("resetCoverBtn");
+const coverCaptionText = $("coverCaptionText");
+
+let coverPosIdx = 0;
+let coverCaptionTimer = null;
+
+function flashCoverCaption(msg) {
+  if (!coverCaptionText) return;
+  if (coverCaptionTimer) clearTimeout(coverCaptionTimer);
+  coverCaptionText.textContent = msg;
+  coverCaptionTimer = setTimeout(() => {
+    coverCaptionText.textContent = DEFAULT_COVER_CAPTION;
+  }, 3200);
+}
+
+function applyCoverPhotoState(dataUrl, posIdx = 0) {
+  if (!coverPhotoImg) return;
+  if (dataUrl) {
+    coverPosIdx = ((posIdx % COVER_POSITIONS.length) + COVER_POSITIONS.length) % COVER_POSITIONS.length;
+    coverPhotoImg.src = dataUrl;
+    coverPhotoImg.style.objectPosition = COVER_POSITIONS[coverPosIdx].css;
+    if (cycleCoverPosBtn) {
+      cycleCoverPosBtn.textContent = `↕ ${COVER_POSITIONS[coverPosIdx].label}`;
+      cycleCoverPosBtn.classList.remove("hidden");
+    }
+    if (resetCoverBtn) resetCoverBtn.classList.remove("hidden");
+  } else {
+    coverPosIdx = 1;
+    coverPhotoImg.src = DEFAULT_COVER_SRC;
+    coverPhotoImg.style.objectPosition = "center";
+    if (cycleCoverPosBtn) cycleCoverPosBtn.classList.add("hidden");
+    if (resetCoverBtn) resetCoverBtn.classList.add("hidden");
+  }
+}
+
+function loadSavedCoverPhoto() {
+  try {
+    const raw = localStorage.getItem(LS_COVER_PHOTO);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved.dataUrl === "string" && saved.dataUrl.startsWith("data:image/")) {
+      applyCoverPhotoState(saved.dataUrl, Number(saved.posIdx) || 0);
+    }
+  } catch {}
+}
+
+function saveCoverPhotoData(dataUrl, posIdx) {
+  try {
+    localStorage.setItem(LS_COVER_PHOTO, JSON.stringify({ dataUrl, posIdx }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resizeCoverImageToDataUrl(file, maxDim = 1400, quality = 0.88) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error("無法讀取圖片尺寸");
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fbf5e6";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("無法讀取這張圖片，請改用 JPG、PNG 或 WebP 照片。"));
+    };
+    img.src = url;
+  });
+}
+
+async function handleCoverPhotoFile(file) {
+  if (!file || !file.type || !file.type.startsWith("image/")) {
+    flashCoverCaption("請選擇圖片檔案（JPG / PNG / WebP）");
+    return;
+  }
+  try {
+    let dataUrl = await resizeCoverImageToDataUrl(file, 1400, 0.88);
+    let saved = saveCoverPhotoData(dataUrl, 0);
+    // If localStorage quota is tight, retry with a more compact resolution
+    if (!saved) {
+      dataUrl = await resizeCoverImageToDataUrl(file, 960, 0.8);
+      saved = saveCoverPhotoData(dataUrl, 0);
+    }
+    applyCoverPhotoState(dataUrl, 0);
+    launchCelebration(35);
+    flashCoverCaption(saved ? "✨ 已套用並儲存專屬封面照片！" : "✨ 已套用專屬封面照片！");
+  } catch (err) {
+    flashCoverCaption(err && err.message ? err.message : "無法載入封面照片");
+  }
+}
+
+if (uploadCoverBtn && coverPhotoInput) {
+  uploadCoverBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    coverPhotoInput.click();
+  });
+}
+
+if (coverArtFrame && coverPhotoInput) {
+  coverArtFrame.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest(".cover-tools")) return;
+    coverPhotoInput.click();
+  });
+  coverArtFrame.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      coverPhotoInput.click();
+    }
+  });
+}
+
+if (coverPhotoInput) {
+  coverPhotoInput.addEventListener("change", () => {
+    const f = coverPhotoInput.files && coverPhotoInput.files[0];
+    if (f) handleCoverPhotoFile(f);
+    coverPhotoInput.value = "";
+  });
+}
+
+if (cycleCoverPosBtn) {
+  cycleCoverPosBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const nextIdx = (coverPosIdx + 1) % COVER_POSITIONS.length;
+    applyCoverPhotoState(coverPhotoImg.src, nextIdx);
+    saveCoverPhotoData(coverPhotoImg.src, nextIdx);
+    flashCoverCaption(`已切換為「${COVER_POSITIONS[nextIdx].label}」`);
+  });
+}
+
+if (resetCoverBtn) {
+  resetCoverBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    try {
+      localStorage.removeItem(LS_COVER_PHOTO);
+    } catch {}
+    applyCoverPhotoState(null);
+    flashCoverCaption("已恢復預設牡丹生日插畫");
+  });
+}
+
+if (coverDropZone) {
+  ["dragenter", "dragover"].forEach((ev) => {
+    coverDropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      coverDropZone.classList.add("drag-over");
+    });
+  });
+  ["dragleave", "drop"].forEach((ev) => {
+    coverDropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      coverDropZone.classList.remove("drag-over");
+    });
+  });
+  coverDropZone.addEventListener("drop", (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) handleCoverPhotoFile(f);
+  });
+}
+
 // Init
 loadSmartKeys();
+loadSavedCoverPhoto();
 initBirthdayCountdown();

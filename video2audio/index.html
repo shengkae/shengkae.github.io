@@ -46,16 +46,26 @@
         </div>
       </div>
 
-      <div class="hero-art-wrap">
-        <img
-          src="./birthday-gift-art.jpg"
-          alt="獻給媽媽 Amy Chung 80 歲生日的牡丹花、金色緞帶音符與禮盒水彩插畫"
-          class="hero-art"
-          width="960"
-          height="700"
-        />
+      <div id="coverDropZone" class="hero-art-wrap">
+        <div id="coverArtFrame" class="hero-art-frame" role="button" tabindex="0" aria-label="點擊或拖曳圖片更換生日封面照片">
+          <img
+            id="coverPhotoImg"
+            src="./birthday-gift-art.jpg"
+            alt="獻給媽媽 Amy Chung 80 歲生日封面照片"
+            class="hero-art"
+            width="960"
+            height="700"
+          />
+          <div class="cover-tools">
+            <button type="button" id="uploadCoverBtn" class="cover-tool-btn cover-tool-primary">📷 更換封面照片</button>
+            <button type="button" id="cycleCoverPosBtn" class="cover-tool-btn hidden" title="切換照片上下構圖位置">↕ 構圖</button>
+            <button type="button" id="resetCoverBtn" class="cover-tool-btn hidden" title="恢復預設牡丹生日插畫">↺ 恢復預設</button>
+          </div>
+          <div class="cover-drop-hint" aria-hidden="true">📷 放開滑鼠即可套用為生日封面照片</div>
+        </div>
+        <input id="coverPhotoInput" type="file" accept="image/*" class="hidden" />
         <div class="hero-art-caption">
-          <span>祝親愛的媽媽福壽安康</span>
+          <span id="coverCaptionText">祝親愛的媽媽福壽安康</span>
           <span class="hero-art-date">Dec. 5 · 80th Birthday</span>
         </div>
       </div>
