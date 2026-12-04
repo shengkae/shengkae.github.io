@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="给妈妈 Amy Chung 的 80 岁生日礼物（12月8日八秩華誕）— 影片轉 MP3：擷取音訊網頁版（支援上傳影片檔案與貼上影片連結）及同步主題 Android 離線 App 下載。" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob: data: https: http:; connect-src 'self' blob: data: https: http:; object-src 'none'; base-uri 'self';" />
+<meta name="description" content="给妈妈 Amy Chung 的 80 岁生日礼物（12月5日八秩華誕）— 影片轉 MP3：擷取音訊網頁版（支援上傳影片檔案與貼上影片連結、智慧辨識曲名推薦中文檔名）及同步主題 Android 離線 App 下載。" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://*.mzstatic.com; media-src 'self' blob: data: https: http:; connect-src 'self' blob: data: https: http:; object-src 'none'; base-uri 'self';" />
 <title>给妈妈 Amy Chung 的 80 岁生日礼物 — 影片轉 MP3：擷取音訊</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="./styles.css" />
+<script src="../api-usage.js"></script>
 </head>
 <body>
 <canvas id="celebrationCanvas" aria-hidden="true"></canvas>
@@ -28,15 +29,15 @@
   <header class="panel hero-card">
     <div class="hero-grid">
       <div class="hero-copy">
-        <p class="hero-eyebrow">12 月 8 日 · 八秩華誕專屬獻禮</p>
+        <p class="hero-eyebrow">12 月 5 日 · 八秩華誕專屬獻禮</p>
         <h1 class="hero-title">给妈妈 Amy Chung 的 80 岁生日礼物</h1>
         <p class="hero-subtitle">
-          <strong>影片轉 MP3：擷取音訊</strong> — 獻給親愛的媽媽，將喜愛的影片檔案或連結一鍵變成好聽的 MP3、M4A 與 WAV 音樂，隨時陪伴您的每一天。
+          <strong>影片轉 MP3：擷取音訊</strong> — 獻給親愛的媽媽，將喜愛的影片檔案或連結一鍵變成好聽的 MP3、M4A 與 WAV 音樂，還能智慧辨識曲名並推薦中文檔名保存。
         </p>
 
         <div id="countdownBanner" class="birthday-countdown" role="status">
           <span class="countdown-seal" aria-hidden="true">80</span>
-          <span id="countdownText">🎂 祝親愛的媽媽 Amy Chung 12 月 8 日 80 歲生日快樂！</span>
+          <span id="countdownText">🎂 祝親愛的媽媽 Amy Chung 12 月 5 日 80 歲生日快樂！</span>
         </div>
 
         <div class="hero-actions">
@@ -55,7 +56,7 @@
         />
         <div class="hero-art-caption">
           <span>祝親愛的媽媽福壽安康</span>
-          <span class="hero-art-date">Dec. 8 · 80th Birthday</span>
+          <span class="hero-art-date">Dec. 5 · 80th Birthday</span>
         </div>
       </div>
     </div>
@@ -290,10 +291,49 @@
             </div>
           </div>
 
+          <!-- Smart Music Identification & Chinese Filename Suggestion -->
+          <div id="smartNameBox" class="smart-name-box">
+            <div class="smart-name-top">
+              <div class="smart-name-heading">
+                <strong>✨ 智慧辨識音樂・推薦中文檔名</strong>
+                <span>自動聆聽音樂片段、讀取影片資訊並查詢華語曲庫，一鍵套用中文歌名存檔</span>
+              </div>
+              <button type="button" id="identifyMusicBtn" class="btn btn-ruby btn-sm">🎧 聆聽並辨識曲名</button>
+            </div>
+
+            <div class="smart-search-row">
+              <input
+                id="songSearchInput"
+                type="text"
+                class="text-input"
+                placeholder="也可輸入歌名、歌手或歌詞關鍵字搜尋中文歌名（例如：鄧麗君、月亮代表、Happy Birthday）"
+                autocomplete="off"
+              />
+              <button type="button" id="songSearchBtn" class="btn btn-gold btn-sm">🔎 搜尋中文歌名</button>
+            </div>
+
+            <div id="smartStatus" class="smart-status info hidden" role="status" aria-live="polite"></div>
+            <div id="suggestionsList" class="suggestions-list hidden"></div>
+
+            <details class="smart-keys-details">
+              <summary>⚙️ 進階辨識設定（選填：自訂 Gemini AI 或 AudD 金鑰，加強翻唱／清唱／現場樂曲辨識）</summary>
+              <div class="smart-keys-grid">
+                <div>
+                  <label for="geminiKeyInput">Gemini API Key（AI 直接聽歌並建議中文檔名）</label>
+                  <input id="geminiKeyInput" type="password" class="text-input" placeholder="AIza...（僅存於本機瀏覽器）" autocomplete="off" />
+                </div>
+                <div>
+                  <label for="auddTokenInput">AudD API Token（留空自動使用內建免費試用）</label>
+                  <input id="auddTokenInput" type="password" class="text-input" placeholder="留空即可免費聽歌辨識" autocomplete="off" />
+                </div>
+              </div>
+            </details>
+          </div>
+
           <div class="field">
-            <label for="outputNameInput">輸出音訊檔名</label>
-            <div class="filename-wrap">
-              <input id="outputNameInput" type="text" placeholder="輸入音訊檔名" />
+            <label for="outputNameInput">輸出音訊檔名（將同步寫入 MP3 歌曲標題）</label>
+            <div id="filenameWrap" class="filename-wrap">
+              <input id="outputNameInput" type="text" placeholder="輸入音訊檔名，或點上方智慧辨識推薦中文檔名" />
               <span id="outputExtLabel" class="filename-ext">.mp3</span>
             </div>
           </div>
@@ -336,7 +376,7 @@
       <div class="section-head">
         <div>
           <h2 id="apkHeading" class="section-title">📲 Android 專屬離線 App（同步 80 歲生日主題）</h2>
-          <p class="section-desc">已將同樣的暖金玫瑰 80 歲生日快樂主題、圖示與祝壽賀詞完整套用至 Android 安裝檔。</p>
+          <p class="section-desc">已將同樣的暖金玫瑰 80 歲生日快樂主題、圖示與 12 月 5 日祝壽賀詞完整套用至 Android 安裝檔。</p>
         </div>
       </div>
 
@@ -351,10 +391,10 @@
             </svg>
           </div>
           <div class="apk-info">
-            <strong>video2audio.apk（80 歲生日主題版 v1.1.0）</strong>
+            <strong>video2audio.apk（80 歲生日主題版 v1.1.1）</strong>
             <p>支援從手機相簿、LINE、WhatsApp 直接分享影片離線轉檔，自動存入 <code>Music › VideoToMP3</code>。</p>
             <div class="pill-row">
-              <span class="pill pill-ruby">🎂 12/8 生日暖金玫瑰主題</span>
+              <span class="pill pill-ruby">🎂 12/5 生日暖金玫瑰主題</span>
               <span class="pill pill-jade">● 100% 離線 · 無廣告</span>
               <span class="pill pill-gold">Android 8.0+ · 約 16.9 MB</span>
             </div>
@@ -383,16 +423,16 @@
       </ol>
 
       <div class="notice-box">
-        🔒 <strong>隱私與安全：</strong>網頁版與 Android App 皆 100% 在本機執行音訊擷取，絕不上傳私人影片、不修改原影片檔。
+        🔒 <strong>隱私與安全：</strong>音訊轉檔全程 100% 在本機執行，絕不上傳原影片檔；僅當您主動點擊「聆聽並辨識曲名」時，才會擷取約 12 秒音訊片段供曲庫辨識歌名。
       </div>
       <div class="upgrade-note">
-        💡 <strong>升級提醒：</strong>若手機先前已安裝過舊版 <code>v1.0.0</code>，請先將舊版解除安裝後，再安裝全新 80 歲生日主題版 <code>v1.1.0</code>。
+        💡 <strong>升級提醒：</strong>若手機先前已安裝過最早版本 <code>v1.0.0</code>，請先將舊版解除安裝後，再安裝全新 80 歲生日主題版 <code>v1.1.1</code>（已安裝 <code>v1.1.0</code> 者可直接覆蓋升級）。
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <strong>🎂 獻給親愛的媽媽 Amy Chung · 12 月 8 日 80 歲生日快樂</strong><br />
+    <strong>🎂 獻給親愛的媽媽 Amy Chung · 12 月 5 日 80 歲生日快樂</strong><br />
     Made with love · Shengkae's Tools
   </footer>
 </div>

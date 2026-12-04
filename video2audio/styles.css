@@ -1032,6 +1032,227 @@ body {
   align-items: center;
 }
 
+.filename-wrap.applied-flash {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 4px rgba(236, 164, 58, 0.28);
+}
+
+/* ==================== SMART MUSIC ID & CHINESE NAMING ==================== */
+.smart-name-box {
+  margin: 16px 0 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(145deg, #fffdf9 0%, #fff6e4 100%);
+  border: 1px solid #ecd09e;
+}
+
+.smart-name-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.smart-name-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.smart-name-heading strong {
+  font-size: 0.96rem;
+  color: var(--text);
+}
+
+.smart-name-heading span {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+}
+
+.smart-search-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.smart-search-row .text-input {
+  flex: 1 1 220px;
+  min-height: 42px;
+  padding: 8px 13px;
+  font-size: 0.9rem;
+}
+
+.smart-status {
+  margin-top: 10px;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.smart-status.info {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #ecd09e;
+  color: #6b3d07;
+}
+
+.smart-status.success {
+  background: var(--success-soft);
+  border: 1px solid rgba(27, 154, 103, 0.28);
+  color: #126946;
+}
+
+.smart-status.error {
+  background: var(--danger-soft);
+  border: 1px solid rgba(198, 40, 40, 0.22);
+  color: #8f1d1d;
+}
+
+.suggestions-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.suggestion-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  border: 1px solid #efd9cd;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.suggestion-card:hover {
+  border-color: var(--primary-coral);
+  box-shadow: 0 4px 12px rgba(138, 36, 62, 0.08);
+}
+
+.suggestion-card.is-applied {
+  border-color: var(--primary);
+  background: #fff6f8;
+}
+
+.suggestion-art {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--surface-warm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.suggestion-info {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.suggestion-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.suggestion-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 0.79rem;
+  color: var(--text-muted);
+}
+
+.suggestion-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.suggestion-badge.badge-gold {
+  background: var(--gold-soft);
+  color: #7d4906;
+}
+
+.suggestion-badge.badge-jade {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.suggestion-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.smart-keys-details {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #e6c696;
+}
+
+.smart-keys-details summary {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.smart-keys-details summary:hover {
+  color: var(--primary);
+}
+
+.smart-keys-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.smart-keys-grid label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.smart-keys-grid .text-input {
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 780px) {
+  .suggestion-card {
+    flex-wrap: wrap;
+  }
+  .suggestion-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .smart-keys-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Convert CTA + Progress */
 .convert-footer {
   display: flex;
