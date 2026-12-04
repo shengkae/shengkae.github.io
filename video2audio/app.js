@@ -68,6 +68,15 @@ const fadeInSelect = $("fadeInSelect");
 const fadeOutSelect = $("fadeOutSelect");
 const outputNameInput = $("outputNameInput");
 const outputExtLabel = $("outputExtLabel");
+const filenameWrap = $("filenameWrap");
+
+const identifyMusicBtn = $("identifyMusicBtn");
+const songSearchInput = $("songSearchInput");
+const songSearchBtn = $("songSearchBtn");
+const smartStatus = $("smartStatus");
+const suggestionsList = $("suggestionsList");
+const geminiKeyInput = $("geminiKeyInput");
+const auddTokenInput = $("auddTokenInput");
 
 const convertBtn = $("convertBtn");
 const cancelBtn = $("cancelBtn");
@@ -96,26 +105,33 @@ let ffmpegInstance = null;
 let ffmpegReady = false;
 let ffmpegProgressCb = null;
 let extractedTracks = [];
+let identifiedMeta = { title: "", artist: "" };
+let previewAudioEl = null;
+let previewPlayingUrl = "";
+let identifyingMusic = false;
 
 // ==========================================================================
-// 1. 80th Birthday Countdown & Celebratory Rose-Gold Petal Animation
+// 1. 80th Birthday Countdown (Dec. 5th) & Celebratory Rose-Gold Petal Animation
 // ==========================================================================
 function initBirthdayCountdown() {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const dec8 = new Date(now.getFullYear(), 11, 8); // Month 11 = December
-  const diffDays = Math.round((dec8 - today) / 86400000);
+  const dec5 = new Date(now.getFullYear(), 11, 5); // Month 11 = December
+  const diffDays = Math.round((dec5 - today) / 86400000);
 
   if (diffDays === 0) {
     countdownText.textContent =
-      "🎉 今天是 12 月 8 日！祝親愛的媽媽 Amy Chung 80 歲生日快樂！福如東海、壽比南山！";
-    setTimeout(() => launchCelebration(55), 500);
-  } else if (diffDays > 0 && diffDays <= 30) {
+      "🎉 今天就是 12 月 5 日！祝親愛的媽媽 Amy Chung 80 歲生日快樂！福如東海、壽比南山！";
+    setTimeout(() => launchCelebration(60), 500);
+  } else if (diffDays === 1) {
     countdownText.textContent =
-      `🎂 距離 12 月 8 日媽媽 80 歲生日還有 ${diffDays} 天 · 提前祝親愛的 Amy Chung 平安喜樂、健康常伴！`;
+      "🎂 明天就是 12 月 5 日媽媽 80 歲生日！提前祝親愛的 Amy Chung 平安喜樂、健康常伴！";
+  } else if (diffDays > 1 && diffDays <= 30) {
+    countdownText.textContent =
+      `🎂 距離 12 月 5 日媽媽 80 歲生日還有 ${diffDays} 天 · 提前祝親愛的 Amy Chung 平安喜樂、健康常伴！`;
   } else {
     countdownText.textContent =
-      "💐 獻給 12 月 8 日八秩華誕的親愛媽媽 Amy Chung · 願動人好音樂天天陪伴您的生活！";
+      "💐 獻給 12 月 5 日八秩華誕的親愛媽媽 Amy Chung · 願動人好音樂天天陪伴您的生活！";
   }
 }
 
@@ -360,8 +376,11 @@ function renderQueue() {
 }
 
 function selectQueueItem(idx) {
+  stopPreviewAudio();
   if (idx < 0 || idx >= queue.length) {
     activeIndex = -1;
+    identifiedMeta = { title: "", artist: "" };
+    clearSmartNamingUI();
     workbench.classList.add("hidden");
     videoPreview.removeAttribute("src");
     videoPreview.load();
@@ -370,6 +389,8 @@ function selectQueueItem(idx) {
   }
   stopTrimPreview();
   activeIndex = idx;
+  identifiedMeta = { title: "", artist: "" };
+  clearSmartNamingUI();
   const item = queue[idx];
   workbench.classList.remove("hidden");
   mediaNameEl.textContent = item.name;
@@ -380,6 +401,7 @@ function selectQueueItem(idx) {
   videoPreview.load();
   renderQueue();
   workbench.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  quickPreScanChineseName(item);
 }
 
 function removeQueueItem(idx) {
@@ -972,6 +994,14 @@ async function extractWithFfmpeg(item, opts, onPct) {
     baseInputArgs.push("-t", clipDuration.toFixed(2));
   }
 
+  const metaArgs = [];
+  if (opts.metaTitle) {
+    metaArgs.push("-metadata", `title=${opts.metaTitle}`);
+  }
+  if (opts.metaArtist) {
+    metaArgs.push("-metadata", `artist=${opts.metaArtist}`);
+  }
+
   ffmpegProgressCb = (ratio) => onPct(ratio * 100);
   let exitCode = -1;
   let note = "";
@@ -985,13 +1015,13 @@ async function extractWithFfmpeg(item, opts, onPct) {
         "-ar", "44100",
       ];
       if (filters.length) args.push("-af", filters.join(","));
-      args.push("-c:a", "libmp3lame", "-b:a", `${opts.bitrate}k`, outFile);
+      args.push("-c:a", "libmp3lame", "-b:a", `${opts.bitrate}k`, ...metaArgs, outFile);
       exitCode = await ff.exec(args);
       note = `MP3 · ${opts.bitrate} kbps · ${opts.channels === 1 ? "單聲道" : "立體聲"}`;
     } else if (opts.format === "m4a") {
       // Try fast lossless AAC stream copy when no DSP filter or mono conversion is requested
       if (!filters.length && opts.channels === 2) {
-        const copyArgs = [...baseInputArgs, "-vn", "-c:a", "copy", "-movflags", "+faststart", outFile];
+        const copyArgs = [...baseInputArgs, "-vn", "-c:a", "copy", ...metaArgs, "-movflags", "+faststart", outFile];
         exitCode = await ff.exec(copyArgs);
         if (exitCode === 0) {
           note = "M4A · 無損極速複製";
@@ -1006,7 +1036,7 @@ async function extractWithFfmpeg(item, opts, onPct) {
           "-ar", "44100",
         ];
         if (filters.length) encArgs.push("-af", filters.join(","));
-        encArgs.push("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", outFile);
+        encArgs.push("-c:a", "aac", "-b:a", "192k", ...metaArgs, "-movflags", "+faststart", outFile);
         exitCode = await ff.exec(encArgs);
         note = `M4A · AAC 192 kbps · ${opts.channels === 1 ? "單聲道" : "立體聲"}`;
       }
@@ -1167,7 +1197,14 @@ convertBtn.addEventListener("click", async () => {
       try {
         result = await extractWithFfmpeg(
           item,
-          { ...optsBase, useTrim, trimStart, trimEnd },
+          {
+            ...optsBase,
+            useTrim,
+            trimStart,
+            trimEnd,
+            metaTitle: baseName,
+            metaArtist: targets.length === 1 ? identifiedMeta.artist : "",
+          },
           (pct) => {
             const overall = ((i + pct / 100) / targets.length) * 100;
             setProgress(stepLabel, overall, `正在轉換為 ${optsBase.format.toUpperCase()}…`);
@@ -1307,5 +1344,1106 @@ function renderLibrary() {
   });
 }
 
+// ==========================================================================
+// 10. Smart Music Identification & Chinese Filename Suggestion Engine
+//     (Acoustic Fingerprint AudD + Optional Gemini AI Audio + Embedded Tags
+//      + Apple iTunes Taiwan Catalog + Wikidata zh-Hant Chinese Resolver)
+// ==========================================================================
+const LS_SMART_KEYS = "video2audio-smart-keys-v1";
+
+function loadSmartKeys() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS_SMART_KEYS) || "{}");
+    if (geminiKeyInput && saved.geminiKey) geminiKeyInput.value = saved.geminiKey;
+    if (auddTokenInput && saved.auddToken) auddTokenInput.value = saved.auddToken;
+  } catch {}
+}
+
+function saveSmartKeys() {
+  try {
+    localStorage.setItem(
+      LS_SMART_KEYS,
+      JSON.stringify({
+        geminiKey: (geminiKeyInput && geminiKeyInput.value || "").trim(),
+        auddToken: (auddTokenInput && auddTokenInput.value || "").trim(),
+      })
+    );
+  } catch {}
+}
+
+if (geminiKeyInput) geminiKeyInput.addEventListener("change", saveSmartKeys);
+if (auddTokenInput) auddTokenInput.addEventListener("change", saveSmartKeys);
+
+function setSmartStatus(kind, html) {
+  smartStatus.className = `smart-status ${kind}`;
+  smartStatus.innerHTML = html;
+  smartStatus.classList.remove("hidden");
+}
+
+function clearSmartNamingUI() {
+  smartStatus.classList.add("hidden");
+  smartStatus.innerHTML = "";
+  suggestionsList.classList.add("hidden");
+  suggestionsList.innerHTML = "";
+  if (songSearchInput) songSearchInput.value = "";
+}
+
+function stopPreviewAudio() {
+  if (previewAudioEl) {
+    try {
+      previewAudioEl.pause();
+    } catch {}
+    previewAudioEl = null;
+  }
+  previewPlayingUrl = "";
+  document.querySelectorAll(".btn-preview-song").forEach((b) => {
+    b.textContent = "▶ 試聽";
+  });
+}
+
+function togglePreviewSong(url, btn) {
+  if (!url) return;
+  if (previewPlayingUrl === url && previewAudioEl && !previewAudioEl.paused) {
+    stopPreviewAudio();
+    return;
+  }
+  stopPreviewAudio();
+  previewAudioEl = new Audio(url);
+  previewPlayingUrl = url;
+  btn.textContent = "⏹ 停止";
+  previewAudioEl.onended = () => stopPreviewAudio();
+  previewAudioEl.onerror = () => stopPreviewAudio();
+  previewAudioEl.play().catch(() => stopPreviewAudio());
+}
+
+function hasChineseChars(str) {
+  return /[\u4e00-\u9fff]/.test(str || "");
+}
+
+// Built-in beloved birthday & classic song Chinese dictionary for instant localization
+const CLASSIC_CHINESE_SONGS = [
+  {
+    match: /happy\s*80th?\s*birthday.*amy|amy\s*chung.*birthday/i,
+    zhName: "祝媽媽 Amy Chung 80 歲生日快樂",
+    artist: "80歲生日賀曲",
+    note: "12月5日八秩華誕專屬生日歌",
+  },
+  {
+    match: /happy\s*birthday|birthday\s*song|祝你生日快樂|生日快樂歌/i,
+    zhName: "祝你生日快樂（生日快樂歌）",
+    artist: "經典生日賀曲",
+    note: "經典生日快樂旋律",
+  },
+  {
+    match: /moon\s*represents?\s*my\s*heart|yue\s*liang\s*dai\s*biao|月亮代表我的心/i,
+    zhName: "月亮代表我的心 - 鄧麗君",
+    artist: "鄧麗君",
+    note: "經典華語金曲",
+  },
+  {
+    match: /tian\s*mi\s*mi|甜蜜蜜/i,
+    zhName: "甜蜜蜜 - 鄧麗君",
+    artist: "鄧麗君",
+    note: "經典華語金曲",
+  },
+  {
+    match: /xiao\s*cheng\s*gu\s*shi|小城故事/i,
+    zhName: "小城故事 - 鄧麗君",
+    artist: "鄧麗君",
+    note: "經典華語金曲",
+  },
+  {
+    match: /wo\s*zhi\s*zai\s*hu\s*ni|我只在乎你/i,
+    zhName: "我只在乎你 - 鄧麗君",
+    artist: "鄧麗君",
+    note: "經典華語金曲",
+  },
+  {
+    match: /yi\s*jian\s*mei|一剪梅/i,
+    zhName: "一剪梅 - 費玉清",
+    artist: "費玉清",
+    note: "經典華語金曲",
+  },
+  {
+    match: /amazing\s*grace/i,
+    zhName: "奇異恩典（Amazing Grace）",
+    artist: "經典聖詩",
+    note: "經典名曲中文譯名",
+  },
+  {
+    match: /yesterday\s*once\s*more/i,
+    zhName: "昨日重現（Yesterday Once More）- 木匠兄妹",
+    artist: "木匠兄妹",
+    note: "西洋經典中文譯名",
+  },
+  {
+    match: /my\s*heart\s*will\s*go\s*on/i,
+    zhName: "我心永恆（My Heart Will Go On）- 席琳狄翁",
+    artist: "席琳狄翁",
+    note: "西洋經典中文譯名",
+  },
+  {
+    match: /canon\s*in\s*d|pachelbel.*canon/i,
+    zhName: "帕海貝爾卡農（Canon in D）",
+    artist: "古典名曲",
+    note: "古典名曲中文譯名",
+  },
+  {
+    match: /auld\s*lang\s*syne/i,
+    zhName: "友誼萬歲（驪歌）",
+    artist: "經典民謠",
+    note: "經典民謠中文譯名",
+  },
+  {
+    match: /fly\s*me\s*to\s*the\s*moon/i,
+    zhName: "帶我飛向月球（Fly Me to the Moon）",
+    artist: "經典爵士",
+    note: "經典英文名曲中文譯名",
+  },
+  {
+    match: /over\s*the\s*rainbow/i,
+    zhName: "彩虹之上（Over the Rainbow）",
+    artist: "經典電影名曲",
+    note: "經典電影名曲中文譯名",
+  },
+  {
+    match: /what\s*a\s*wonderful\s*world/i,
+    zhName: "多美好的世界（What a Wonderful World）",
+    artist: "路易阿姆斯壯",
+    note: "經典名曲中文譯名",
+  },
+];
+
+function matchClassicChineseHints(text) {
+  if (!text) return [];
+  const hits = [];
+  for (const entry of CLASSIC_CHINESE_SONGS) {
+    if (entry.match.test(text)) {
+      hits.push({
+        suggestedName: entry.zhName,
+        title: entry.zhName,
+        artist: entry.artist,
+        source: "🎂 經典中文曲名推薦",
+        badgeClass: "badge-gold",
+        subtitle: entry.note,
+        artwork: "",
+        previewUrl: "",
+      });
+    }
+  }
+  return hits;
+}
+
+// Clean noisy camera filenames & video suffixes to extract searchable song hints
+function cleanQueryHint(rawName) {
+  if (!rawName) return "";
+  let s = stripExt(rawName);
+  // Ignore meaningless auto-generated camera / LINE / WhatsApp filenames
+  if (/^(IMG|VID|MOV|MVI|DSC|PXL|WP|VIDEO|AUDIO|REC|RECORDING|LINE_MOVIE|WhatsApp\s*Video|Screen_?Recording|RPReplay)[_\-\s0-9]*$/i.test(s)) {
+    return "";
+  }
+  s = s
+    .replace(/\[[^\]]*(official|mv|hd|4k|1080p|720p|lyrics?|audio|video|full|hq|live|sub|繁體|歌詞|高音質)[^\]]*\]/gi, " ")
+    .replace(/\([^)]*(official|mv|hd|4k|1080p|720p|lyrics?|audio|video|full|hq)[^)]*\)/gi, " ")
+    .replace(/\b(official\s*music\s*video|official\s*video|official\s*audio|music\s*video|lyric\s*video|1080p|720p|4k|hd|hq|sample|clip|demo)\b/gi, " ")
+    .replace(/[_\-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/^\d{4,}$/.test(s)) return "";
+  return s;
+}
+
+// Fast binary scanner for embedded MP4/MOV (©nam / ©ART) and MP3 ID3v2 (TIT2 / TPE1) tags
+async function extractEmbeddedMediaMeta(file) {
+  const result = { title: "", artist: "", album: "" };
+  try {
+    const SLICE = 384 * 1024;
+    const chunks = [];
+    chunks.push(new Uint8Array(await file.slice(0, Math.min(file.size, SLICE)).arrayBuffer()));
+    if (file.size > SLICE) {
+      chunks.push(new Uint8Array(await file.slice(Math.max(SLICE, file.size - SLICE), file.size).arrayBuffer()));
+    }
+
+    const utf8 = new TextDecoder("utf-8", { fatal: false });
+
+    // 1. Parse ID3v2 header if present at start of file
+    const head = chunks[0];
+    if (head.length > 20 && head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33) {
+      const size =
+        ((head[6] & 0x7f) << 21) |
+        ((head[7] & 0x7f) << 14) |
+        ((head[8] & 0x7f) << 7) |
+        (head[9] & 0x7f);
+      const limit = Math.min(head.length, 10 + size);
+      let pos = 10;
+      const majorVer = head[3];
+      while (pos + 10 < limit) {
+        const fid = String.fromCharCode(head[pos], head[pos + 1], head[pos + 2], head[pos + 3]);
+        if (!/^[A-Z0-9]{4}$/.test(fid)) break;
+        const fsize =
+          majorVer === 4
+            ? ((head[pos + 4] & 0x7f) << 21) | ((head[pos + 5] & 0x7f) << 14) | ((head[pos + 6] & 0x7f) << 7) | (head[pos + 7] & 0x7f)
+            : (head[pos + 4] << 24) | (head[pos + 5] << 16) | (head[pos + 6] << 8) | head[pos + 7];
+        if (fsize <= 0 || pos + 10 + fsize > limit) break;
+        if (fid === "TIT2" || fid === "TPE1" || fid === "TALB") {
+          const enc = head[pos + 10];
+          const raw = head.subarray(pos + 11, pos + 10 + fsize);
+          let val = "";
+          if (enc === 3) val = utf8.decode(raw);
+          else if (enc === 1 || enc === 2) {
+            const isLe = enc === 1 && raw.length >= 2 && raw[0] === 0xff && raw[1] === 0xfe;
+            val = new TextDecoder(isLe ? "utf-16le" : "utf-16be", { fatal: false }).decode(
+              raw.length >= 2 && ((raw[0] === 0xff && raw[1] === 0xfe) || (raw[0] === 0xfe && raw[1] === 0xff))
+                ? raw.subarray(2)
+                : raw
+            );
+          } else {
+            val = new TextDecoder("iso-8859-1").decode(raw);
+          }
+          val = val.replace(/\0+/g, "").trim();
+          if (fid === "TIT2" && val) result.title = val;
+          if (fid === "TPE1" && val) result.artist = val;
+          if (fid === "TALB" && val) result.album = val;
+        }
+        pos += 10 + fsize;
+      }
+    }
+
+    // 2. Scan MP4/MOV atoms for ©nam, ©ART, ©alb -> nested "data" box
+    const targets = [
+      { key: "title", bytes: [0xa9, 0x6e, 0x61, 0x6d] }, // ©nam
+      { key: "artist", bytes: [0xa9, 0x41, 0x52, 0x54] }, // ©ART
+      { key: "album", bytes: [0xa9, 0x61, 0x6c, 0x62] }, // ©alb
+    ];
+    for (const buf of chunks) {
+      for (const t of targets) {
+        if (result[t.key]) continue;
+        for (let i = 0; i < buf.length - 24; i++) {
+          if (
+            buf[i] === t.bytes[0] &&
+            buf[i + 1] === t.bytes[1] &&
+            buf[i + 2] === t.bytes[2] &&
+            buf[i + 3] === t.bytes[3]
+          ) {
+            // Look ahead up to 16 bytes for "data"
+            for (let j = i + 4; j < Math.min(buf.length - 12, i + 20); j++) {
+              if (buf[j] === 0x64 && buf[j + 1] === 0x61 && buf[j + 2] === 0x74 && buf[j + 3] === 0x61) {
+                const atomSize =
+                  (buf[j - 4] << 24) | (buf[j - 3] << 16) | (buf[j - 2] << 8) | buf[j - 1];
+                const textStart = j + 12; // skip "data"(4) + type(4) + locale(4)
+                const textLen = atomSize - 16;
+                if (textLen > 0 && textLen < 512 && textStart + textLen <= buf.length) {
+                  const val = utf8.decode(buf.subarray(textStart, textStart + textLen)).replace(/\0+/g, "").trim();
+                  if (val) result[t.key] = val;
+                }
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch {}
+  return result;
+}
+
+// Query Apple iTunes Taiwan Store (CORS *, free, official Traditional Chinese catalog!)
+async function searchItunesTaiwan(term, limit = 6) {
+  const q = (term || "").trim();
+  if (!q) return [];
+  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&country=tw&lang=zh_tw&limit=${limit}`;
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  const data = await res.json();
+  return (data.results || []).map((r) => ({
+    trackName: (r.trackName || "").trim(),
+    artistName: (r.artistName || "").trim(),
+    collectionName: (r.collectionName || "").trim(),
+    artwork: (r.artworkUrl100 || r.artworkUrl60 || "").replace("http://", "https://"),
+    previewUrl: (r.previewUrl || "").replace("http://", "https://"),
+    releaseYear: r.releaseDate ? String(r.releaseDate).slice(0, 4) : "",
+  }));
+}
+
+// Query Wikidata for authentic Traditional Chinese (zh-tw / zh-hant) title of a song
+async function lookupWikidataChineseTitle(term) {
+  const q = (term || "").trim();
+  if (!q || hasChineseChars(q)) return null;
+  try {
+    const searchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(q)}&language=en&format=json&limit=5&origin=*`;
+    const sRes = await fetch(searchUrl);
+    if (!sRes.ok) return null;
+    const sData = await sRes.json();
+    const candidates = (sData.search || []).filter((item) => {
+      const desc = (item.description || "").toLowerCase();
+      return /song|single|ballad|melody|composition|hymn|anthem|piece|music|aria|lullaby|carol/.test(desc);
+    });
+    const pick = candidates[0] || (sData.search && sData.search[0]);
+    if (!pick || !pick.id) return null;
+
+    const entUrl = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(pick.id)}&props=labels&languages=zh-tw|zh-hant|zh-hk|zh|zh-cn&format=json&origin=*`;
+    const eRes = await fetch(entUrl);
+    if (!eRes.ok) return null;
+    const eData = await eRes.json();
+    const labels = eData.entities && eData.entities[pick.id] && eData.entities[pick.id].labels;
+    if (!labels) return null;
+    const chosen = labels["zh-tw"] || labels["zh-hant"] || labels["zh-hk"] || labels["zh"] || labels["zh-cn"];
+    return chosen && chosen.value && hasChineseChars(chosen.value) ? chosen.value.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+// Extract a ~12s 16kHz mono WAV snippet (~380 KB) for acoustic identification
+async function extractAudioSnippetForId(item) {
+  const clipDur = 12;
+  const startHint =
+    item.duration > 20
+      ? Math.max(trimStart, Math.min(item.duration - clipDur, trimStart + Math.min(12, (trimEnd - trimStart) * 0.2)))
+      : trimStart || 0;
+
+  // Fast path: Web Audio API decode (works in ~0.2s without waiting for ffmpeg.wasm)
+  if (item.file.size <= 45 * 1024 * 1024) {
+    try {
+      const buf = await item.file.arrayBuffer();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const decoded = await ctx.decodeAudioData(buf);
+      await ctx.close();
+
+      const start = Math.max(0, Math.min(startHint, Math.max(0, decoded.duration - 2)));
+      const dur = Math.min(clipDur, Math.max(1, decoded.duration - start));
+      const targetSr = 16000;
+      const offline = new OfflineAudioContext(1, Math.ceil(dur * targetSr), targetSr);
+      const src = offline.createBufferSource();
+      src.buffer = decoded;
+      src.connect(offline.destination);
+      src.start(0, start, dur);
+      const rendered = await offline.startRendering();
+      return { blob: encodeWavFromAudioBuffer(rendered), mime: "audio/wav", ext: "wav" };
+    } catch {}
+  }
+
+  // Fallback path for large or exotic containers: ffmpeg.wasm 12s 64kbps mono MP3 (~96 KB)
+  const ff = await ensureFfmpeg();
+  const extMatch = (item.name || "").match(/\.([A-Za-z0-9]+)$/);
+  const inExt = extMatch ? extMatch[1].toLowerCase() : "mp4";
+  const inFile = `id_in_${Date.now()}.${inExt}`;
+  const outFile = `id_clip_${Date.now()}.mp3`;
+  try {
+    await ff.writeFile(inFile, new Uint8Array(await item.file.arrayBuffer()));
+    const code = await ff.exec([
+      "-ss", String(startHint.toFixed(1)),
+      "-i", inFile,
+      "-t", String(clipDur),
+      "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "64k",
+      outFile,
+    ]);
+    if (code !== 0) throw new Error("無法擷取辨識音訊片段");
+    const bytes = await ff.readFile(outFile);
+    return { blob: new Blob([bytes.buffer], { type: "audio/mpeg" }), mime: "audio/mpeg", ext: "mp3" };
+  } finally {
+    try { await ff.deleteFile(inFile); } catch {}
+    try { await ff.deleteFile(outFile); } catch {}
+  }
+}
+
+// Layer 1: AudD.io Acoustic Fingerprint Recognition
+async function identifyWithAudD(clip) {
+  const token = (auddTokenInput && auddTokenInput.value || "").trim() || "test";
+  const form = new FormData();
+  form.append("api_token", token);
+  form.append("return", "apple_music");
+  form.append("file", clip.blob, `snippet.${clip.ext}`);
+
+  const res = await fetch("https://api.audd.io/", { method: "POST", body: form });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (data.status === "success" && data.result && data.result.title) {
+    return {
+      title: data.result.title,
+      artist: data.result.artist || "",
+      album: data.result.album || "",
+      appleMusic: data.result.apple_music || null,
+    };
+  }
+  return null;
+}
+
+// Layer 2: Optional Gemini 2.5 Flash Multimodal Audio Listening
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const s = String(reader.result || "");
+      resolve(s.includes(",") ? s.split(",")[1] : s);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function identifyWithGemini(clip, apiKey) {
+  const b64 = await blobToBase64(clip.blob);
+  const model = "gemini-2.5-flash";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const prompt =
+    "請仔細聆聽這段音訊片段，辨識它可能是哪一首歌曲、演奏曲或旋律。" +
+    "請僅回傳純 JSON（不要 markdown 圍欄），格式為：" +
+    '{"zhTitle":"繁體中文歌名（若是外文歌請給出台灣常用中文譯名）","zhArtist":"歌手或演奏者中文名（若無法確定請留空）","originalTitle":"原曲名","note":"簡短說明（例如曲風、樂器或特色，15字內）","suggestions":["最推薦的繁體中文存檔檔名1","備選繁體中文檔名2"]}';
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: clip.mime, data: b64 } },
+          ],
+        },
+      ],
+      generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini API HTTP ${res.status}`);
+  const data = await res.json();
+  if (window.ShengkaeApiUsage && typeof window.ShengkaeApiUsage.recordGemini === "function") {
+    try {
+      window.ShengkaeApiUsage.recordGemini("video2audio", model, data.usageMetadata || {});
+    } catch {}
+  }
+  const text =
+    data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].content &&
+    data.candidates[0].content.parts &&
+    data.candidates[0].content.parts[0] &&
+    data.candidates[0].content.parts[0].text;
+  if (!text) return null;
+  const parsed = JSON.parse(text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim());
+  return parsed;
+}
+
+// Build clean Traditional Chinese filename suggestions from an iTunes TW result
+async function buildSuggestionsFromItunes(results, sourceLabel, badgeClass = "badge-jade") {
+  const out = [];
+  for (const r of results.slice(0, 6)) {
+    let zhTitle = r.trackName;
+    let zhArtist = r.artistName;
+    let subtitle = [r.artistName, r.collectionName, r.releaseYear].filter(Boolean).join(" · ");
+    let zhScore = hasChineseChars(zhTitle) ? 2 : hasChineseChars(zhArtist) ? 1 : 0;
+
+    // If iTunes returned an English title, try quick classic dictionary or Wikidata zh-Hant translation
+    if (!hasChineseChars(zhTitle)) {
+      const classic = matchClassicChineseHints(`${zhTitle} ${zhArtist}`);
+      if (classic.length) {
+        out.push({
+          suggestedName: classic[0].suggestedName,
+          title: classic[0].title,
+          artist: classic[0].artist || zhArtist,
+          source: sourceLabel,
+          badgeClass,
+          subtitle: `${r.trackName} · ${subtitle}`,
+          artwork: r.artwork,
+          previewUrl: r.previewUrl,
+          _zhScore: 3,
+        });
+        continue;
+      }
+      const wikiZh = await lookupWikidataChineseTitle(zhTitle);
+      if (wikiZh) {
+        zhTitle = `${wikiZh}（${r.trackName}）`;
+        zhScore = 2;
+      }
+    }
+
+    const combined = zhArtist ? `${zhTitle} - ${zhArtist}` : zhTitle;
+    out.push({
+      suggestedName: sanitizeFilename(combined),
+      title: zhTitle,
+      artist: zhArtist,
+      source: sourceLabel,
+      badgeClass,
+      subtitle: subtitle || "Apple Music 台灣曲庫",
+      artwork: r.artwork,
+      previewUrl: r.previewUrl,
+      _zhScore: zhScore,
+    });
+  }
+  // Prefer results with Chinese song titles first
+  out.sort((a, b) => (b._zhScore || 0) - (a._zhScore || 0));
+  return out;
+}
+
+function dedupeSuggestions(list) {
+  const seen = new Set();
+  const out = [];
+  for (const s of list) {
+    const key = sanitizeFilename(s.suggestedName).toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  return out;
+}
+
+function applySuggestedName(suggestedName, artist = "", cardEl = null) {
+  const clean = sanitizeFilename(suggestedName);
+  outputNameInput.value = clean;
+  identifiedMeta = { title: clean, artist: artist || "" };
+
+  filenameWrap.classList.remove("applied-flash");
+  void filenameWrap.offsetWidth;
+  filenameWrap.classList.add("applied-flash");
+  setTimeout(() => filenameWrap.classList.remove("applied-flash"), 1400);
+
+  document.querySelectorAll(".suggestion-card").forEach((c) => {
+    c.classList.toggle("is-applied", c === cardEl);
+  });
+  setSmartStatus(
+    "success",
+    `✅ 已套用中文檔名：「<strong>${escapeHtml(clean)}.${escapeHtml(selectedFormat)}</strong>」` +
+      (artist ? `（歌手／來源：${escapeHtml(artist)}）` : "") +
+      "，儲存 MP3 時將自動寫入歌曲標題！"
+  );
+}
+
+function renderSuggestions(suggestions, autoApplyTop = false) {
+  const unique = dedupeSuggestions(suggestions);
+  suggestionsList.innerHTML = "";
+  if (!unique.length) {
+    suggestionsList.classList.add("hidden");
+    return;
+  }
+
+  let firstCard = null;
+  unique.slice(0, 6).forEach((s, idx) => {
+    const card = document.createElement("div");
+    card.className = "suggestion-card";
+
+    if (s.artwork) {
+      const img = document.createElement("img");
+      img.src = s.artwork;
+      img.alt = s.title || s.suggestedName;
+      img.className = "suggestion-art";
+      img.onerror = () => {
+        const ph = document.createElement("div");
+        ph.className = "suggestion-art";
+        ph.textContent = "🎵";
+        img.replaceWith(ph);
+      };
+      card.appendChild(img);
+    } else {
+      const ph = document.createElement("div");
+      ph.className = "suggestion-art";
+      ph.setAttribute("aria-hidden", "true");
+      ph.textContent = idx === 0 ? "🎼" : "🎵";
+      card.appendChild(ph);
+    }
+
+    const info = document.createElement("div");
+    info.className = "suggestion-info";
+    info.innerHTML = `
+      <div class="suggestion-name">${escapeHtml(s.suggestedName)}</div>
+      <div class="suggestion-meta">
+        <span class="suggestion-badge ${escapeHtml(s.badgeClass || "")}">${escapeHtml(s.source)}</span>
+        ${s.subtitle ? `<span>${escapeHtml(s.subtitle)}</span>` : ""}
+      </div>
+    `;
+    card.appendChild(info);
+
+    const actions = document.createElement("div");
+    actions.className = "suggestion-actions";
+
+    if (s.previewUrl) {
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "btn btn-outline btn-sm btn-preview-song";
+      prevBtn.textContent = "▶ 試聽";
+      prevBtn.title = "試聽曲庫 30 秒片段確認是否為同一首歌";
+      prevBtn.addEventListener("click", () => togglePreviewSong(s.previewUrl, prevBtn));
+      actions.appendChild(prevBtn);
+    }
+
+    const applyBtn = document.createElement("button");
+    applyBtn.type = "button";
+    applyBtn.className = "btn btn-subtle btn-sm btn-apply-name";
+    applyBtn.textContent = "✓ 套用檔名";
+    applyBtn.addEventListener("click", () => applySuggestedName(s.suggestedName, s.artist, card));
+    actions.appendChild(applyBtn);
+
+    card.appendChild(actions);
+    suggestionsList.appendChild(card);
+    if (idx === 0) firstCard = card;
+  });
+
+  suggestionsList.classList.remove("hidden");
+  if (autoApplyTop && unique[0] && firstCard) {
+    applySuggestedName(unique[0].suggestedName, unique[0].artist, firstCard);
+  }
+}
+
+// Fast offline pre-scan when a file is loaded (embedded tags + classic song hints)
+async function quickPreScanChineseName(item) {
+  if (!item || !item.file) return;
+  const meta = await extractEmbeddedMediaMeta(item.file);
+  item.embeddedMeta = meta;
+  const rawHint = [meta.title, meta.artist, cleanQueryHint(item.name)].filter(Boolean).join(" ");
+  const cleanSearch = cleanQueryHint(meta.title || item.name);
+  if (cleanSearch && songSearchInput) {
+    songSearchInput.value = cleanSearch;
+  }
+
+  const quickHits = matchClassicChineseHints(rawHint);
+  if (meta.title && hasChineseChars(meta.title)) {
+    quickHits.unshift({
+      suggestedName: meta.artist ? `${meta.title} - ${meta.artist}` : meta.title,
+      title: meta.title,
+      artist: meta.artist,
+      source: "🏷️ 影片內嵌中文曲名",
+      badgeClass: "badge-jade",
+      subtitle: "直接讀取自影片中繼資料",
+      artwork: "",
+      previewUrl: "",
+    });
+  }
+
+  if (quickHits.length) {
+    setSmartStatus(
+      "info",
+      "✨ 已根據影片資訊偵測到推薦中文檔名，可直接點擊「套用檔名」，或點上方「🎧 聆聽並辨識曲名」進行線上搜歌！"
+    );
+    renderSuggestions(quickHits, false);
+  }
+}
+
+// Full 4-layer Music Identification ("🎧 聆聽並辨識曲名")
+async function runFullMusicIdentification() {
+  const item = queue[activeIndex];
+  if (!item || identifyingMusic) return;
+  identifyingMusic = true;
+  identifyMusicBtn.disabled = true;
+  identifyMusicBtn.textContent = "🎧 正在聆聽辨識…";
+  stopPreviewAudio();
+
+  const suggestions = [];
+  let acousticMatched = false;
+
+  try {
+    // Step 1: Extract 12-second audio clip
+    setSmartStatus("info", "🎵 步驟 1/3：正在擷取約 12 秒音訊片段以辨識旋律與歌聲…");
+    let clip = null;
+    try {
+      clip = await extractAudioSnippetForId(item);
+    } catch {}
+
+    // Step 2a: AudD Acoustic Fingerprint Recognition
+    if (clip) {
+      setSmartStatus("info", "🎧 步驟 2/3：正在透過音樂指紋曲庫聆聽辨識曲名…");
+      try {
+        const auddHit = await identifyWithAudD(clip);
+        if (auddHit) {
+          acousticMatched = true;
+          const query = [auddHit.title, auddHit.artist].filter(Boolean).join(" ");
+          setSmartStatus("info", `🎯 辨識到原曲「${escapeHtml(query)}」，正在查詢繁體中文歌名…`);
+          const itunesHits = await searchItunesTaiwan(query, 4);
+          if (itunesHits.length) {
+            suggestions.push(...(await buildSuggestionsFromItunes(itunesHits, "🎧 聽歌辨識・中文曲名", "badge-jade")));
+          }
+          // Also add Wikidata zh-Hant translation if original is non-Chinese
+          if (!hasChineseChars(auddHit.title)) {
+            const wikiZh = await lookupWikidataChineseTitle(auddHit.title);
+            if (wikiZh) {
+              suggestions.unshift({
+                suggestedName: auddHit.artist ? `${wikiZh} - ${auddHit.artist}` : wikiZh,
+                title: wikiZh,
+                artist: auddHit.artist,
+                source: "🎧 聽歌辨識・中文譯名",
+                badgeClass: "badge-jade",
+                subtitle: `原曲：${auddHit.title}${auddHit.artist ? " / " + auddHit.artist : ""}`,
+                artwork: "",
+                previewUrl: "",
+              });
+            }
+          }
+          // Fallback raw AudD match if nothing else localized it
+          suggestions.push({
+            suggestedName: auddHit.artist ? `${auddHit.title} - ${auddHit.artist}` : auddHit.title,
+            title: auddHit.title,
+            artist: auddHit.artist,
+            source: "🎧 聽歌辨識",
+            badgeClass: "badge-jade",
+            subtitle: auddHit.album || "AudD 音訊指紋辨識",
+            artwork: "",
+            previewUrl: "",
+          });
+        }
+      } catch {}
+    }
+
+    // Step 2b: Optional Gemini Multimodal Audio Listening (if user entered Gemini API Key)
+    const geminiKey = (geminiKeyInput && geminiKeyInput.value || "").trim();
+    if (clip && geminiKey) {
+      setSmartStatus("info", "🤖 步驟 2/3：正在請 Gemini AI 直接聆聽樂曲並推薦中文檔名…");
+      try {
+        const gem = await identifyWithGemini(clip, geminiKey);
+        if (gem && (gem.zhTitle || (gem.suggestions && gem.suggestions.length))) {
+          acousticMatched = true;
+          const names = Array.isArray(gem.suggestions) && gem.suggestions.length
+            ? gem.suggestions
+            : [gem.zhArtist ? `${gem.zhTitle} - ${gem.zhArtist}` : gem.zhTitle];
+          names.forEach((n, idx) => {
+            if (!n) return;
+            suggestions.push({
+              suggestedName: sanitizeFilename(n),
+              title: gem.zhTitle || n,
+              artist: gem.zhArtist || "",
+              source: idx === 0 ? "🤖 AI 聽歌推薦中文檔名" : "🤖 AI 備選中文檔名",
+              badgeClass: "badge-gold",
+              subtitle: [gem.originalTitle, gem.note].filter(Boolean).join(" · "),
+              artwork: "",
+              previewUrl: "",
+            });
+          });
+        }
+      } catch (gErr) {
+        console.warn("Gemini audio ID failed:", gErr);
+      }
+    }
+
+    // Step 3: Embedded metadata + cleaned filename -> Classic Chinese + iTunes TW + Wikidata
+    setSmartStatus("info", "🔎 步驟 3/3：正在結合影片內嵌資訊、台灣華語音樂庫與維基中文曲名比對…");
+    const meta = item.embeddedMeta || (await extractEmbeddedMediaMeta(item.file));
+    const combinedRaw = [meta.title, meta.artist, cleanQueryHint(item.name)].filter(Boolean).join(" ");
+    const searchQuery = (songSearchInput && songSearchInput.value.trim()) || cleanQueryHint(meta.title || item.name);
+
+    // Classic Chinese & birthday song matches
+    suggestions.push(...matchClassicChineseHints(combinedRaw));
+
+    if (searchQuery) {
+      try {
+        const itunesHits = await searchItunesTaiwan(searchQuery, 5);
+        if (itunesHits.length) {
+          suggestions.push(...(await buildSuggestionsFromItunes(itunesHits, "🎵 台灣華語曲庫", "badge-gold")));
+        }
+      } catch {}
+
+      if (!hasChineseChars(searchQuery)) {
+        const wikiZh = await lookupWikidataChineseTitle(searchQuery);
+        if (wikiZh) {
+          suggestions.push({
+            suggestedName: wikiZh,
+            title: wikiZh,
+            artist: meta.artist || "",
+            source: "📚 維基繁體中文曲名",
+            badgeClass: "badge-gold",
+            subtitle: `由「${searchQuery}」對應中文曲名`,
+            artwork: "",
+            previewUrl: "",
+          });
+        }
+      }
+    }
+
+    const finalList = dedupeSuggestions(suggestions).sort((a, b) => {
+      const aZh = hasChineseChars(a.suggestedName) ? 1 : 0;
+      const bZh = hasChineseChars(b.suggestedName) ? 1 : 0;
+      return bZh - aZh;
+    });
+    if (finalList.length) {
+      const topIsChinese = hasChineseChars(finalList[0].suggestedName);
+      const shouldAutoApply = topIsChinese && (acousticMatched || finalList[0].source.includes("經典中文") || finalList[0].source.includes("AI"));
+      renderSuggestions(finalList, shouldAutoApply);
+      if (!shouldAutoApply) {
+        setSmartStatus(
+          "success",
+          `✨ 找到 ${finalList.length} 個推薦檔名！點擊任一項右側「✓ 套用檔名」即可填入，或點「▶ 試聽」確認曲目。`
+        );
+      }
+    } else {
+      suggestionsList.classList.add("hidden");
+      setSmartStatus(
+        "info",
+        "未能從此段音訊自動比對出商業發行曲目（例如現場清唱、家族影片或純伴奏）。您可以直接在上方搜尋欄輸入<strong>一句歌詞、歌手名或曲名關鍵字</strong>（如「鄧麗君」、「生日快樂」），或展開下方設定填入 Gemini API Key 啟用 AI 聽歌辨識！"
+      );
+    }
+  } catch (err) {
+    setSmartStatus("error", `辨識過程發生錯誤：${escapeHtml(err && err.message ? err.message : String(err))}`);
+  } finally {
+    identifyingMusic = false;
+    identifyMusicBtn.disabled = false;
+    identifyMusicBtn.textContent = "🎧 聆聽並辨識曲名";
+  }
+}
+
+// Manual keyword / lyrics / artist Chinese song search ("🔎 搜尋中文歌名")
+async function runChineseSongSearch() {
+  const q = (songSearchInput && songSearchInput.value || "").trim();
+  if (!q) {
+    setSmartStatus("error", "請先輸入歌名、歌手或歌詞關鍵字（例如：鄧麗君、月亮代表我的心、Happy Birthday）。");
+    songSearchInput.focus();
+    return;
+  }
+  stopPreviewAudio();
+  songSearchBtn.disabled = true;
+  songSearchBtn.textContent = "搜尋中…";
+  setSmartStatus("info", `🔎 正在華語曲庫與中文百科搜尋「<strong>${escapeHtml(q)}</strong>」…`);
+
+  try {
+    const suggestions = [];
+    suggestions.push(...matchClassicChineseHints(q));
+
+    const [itunesHits, wikiZh] = await Promise.all([
+      searchItunesTaiwan(q, 6).catch(() => []),
+      hasChineseChars(q) ? Promise.resolve(null) : lookupWikidataChineseTitle(q),
+    ]);
+
+    if (wikiZh) {
+      suggestions.push({
+        suggestedName: wikiZh,
+        title: wikiZh,
+        artist: "",
+        source: "📚 繁體中文譯名",
+        badgeClass: "badge-gold",
+        subtitle: `對應關鍵字「${q}」`,
+        artwork: "",
+        previewUrl: "",
+      });
+    }
+
+    if (itunesHits.length) {
+      suggestions.push(...(await buildSuggestionsFromItunes(itunesHits, "🎵 台灣華語曲庫", "badge-jade")));
+    }
+
+    const finalList = dedupeSuggestions(suggestions);
+    if (finalList.length) {
+      renderSuggestions(finalList, false);
+      setSmartStatus(
+        "success",
+        `🎶 找到 ${finalList.length} 筆中文歌名建議！可點「▶ 試聽」確認旋律，點「✓ 套用檔名」立即帶入存檔名稱。`
+      );
+    } else {
+      suggestionsList.classList.add("hidden");
+      setSmartStatus("info", `查無「${escapeHtml(q)}」的相關歌曲，建議縮短關鍵字（例如只輸入歌名或歌手姓名）再試一次。`);
+    }
+  } catch (err) {
+    setSmartStatus("error", `搜尋失敗：${escapeHtml(err && err.message ? err.message : String(err))}`);
+  } finally {
+    songSearchBtn.disabled = false;
+    songSearchBtn.textContent = "🔎 搜尋中文歌名";
+  }
+}
+
+if (identifyMusicBtn) identifyMusicBtn.addEventListener("click", runFullMusicIdentification);
+if (songSearchBtn) songSearchBtn.addEventListener("click", runChineseSongSearch);
+if (songSearchInput) {
+  songSearchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      runChineseSongSearch();
+    }
+  });
+}
+
+// ==========================================================================
+// 11. Uploadable Birthday Cover Photo (Click / Drag-and-Drop / Local Persist)
+// ==========================================================================
+const LS_COVER_PHOTO = "video2audio-cover-photo-v1";
+const DEFAULT_COVER_SRC = "./birthday-gift-art.jpg";
+const DEFAULT_COVER_CAPTION = "祝親愛的媽媽福壽安康";
+const COVER_POSITIONS = [
+  { css: "center 22%", label: "構圖：偏上" },
+  { css: "center 50%", label: "構圖：置中" },
+  { css: "center 78%", label: "構圖：偏下" },
+];
+
+const coverDropZone = $("coverDropZone");
+const coverArtFrame = $("coverArtFrame");
+const coverPhotoImg = $("coverPhotoImg");
+const coverPhotoInput = $("coverPhotoInput");
+const uploadCoverBtn = $("uploadCoverBtn");
+const cycleCoverPosBtn = $("cycleCoverPosBtn");
+const resetCoverBtn = $("resetCoverBtn");
+const coverCaptionText = $("coverCaptionText");
+
+let coverPosIdx = 0;
+let coverCaptionTimer = null;
+
+function flashCoverCaption(msg) {
+  if (!coverCaptionText) return;
+  if (coverCaptionTimer) clearTimeout(coverCaptionTimer);
+  coverCaptionText.textContent = msg;
+  coverCaptionTimer = setTimeout(() => {
+    coverCaptionText.textContent = DEFAULT_COVER_CAPTION;
+  }, 3200);
+}
+
+function applyCoverPhotoState(dataUrl, posIdx = 0) {
+  if (!coverPhotoImg) return;
+  if (dataUrl) {
+    coverPosIdx = ((posIdx % COVER_POSITIONS.length) + COVER_POSITIONS.length) % COVER_POSITIONS.length;
+    coverPhotoImg.src = dataUrl;
+    coverPhotoImg.style.objectPosition = COVER_POSITIONS[coverPosIdx].css;
+    if (cycleCoverPosBtn) {
+      cycleCoverPosBtn.textContent = `↕ ${COVER_POSITIONS[coverPosIdx].label}`;
+      cycleCoverPosBtn.classList.remove("hidden");
+    }
+    if (resetCoverBtn) resetCoverBtn.classList.remove("hidden");
+  } else {
+    coverPosIdx = 1;
+    coverPhotoImg.src = DEFAULT_COVER_SRC;
+    coverPhotoImg.style.objectPosition = "center";
+    if (cycleCoverPosBtn) cycleCoverPosBtn.classList.add("hidden");
+    if (resetCoverBtn) resetCoverBtn.classList.add("hidden");
+  }
+}
+
+function loadSavedCoverPhoto() {
+  try {
+    const raw = localStorage.getItem(LS_COVER_PHOTO);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved.dataUrl === "string" && saved.dataUrl.startsWith("data:image/")) {
+      applyCoverPhotoState(saved.dataUrl, Number(saved.posIdx) || 0);
+    }
+  } catch {}
+}
+
+function saveCoverPhotoData(dataUrl, posIdx) {
+  try {
+    localStorage.setItem(LS_COVER_PHOTO, JSON.stringify({ dataUrl, posIdx }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resizeCoverImageToDataUrl(file, maxDim = 1400, quality = 0.88) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error("無法讀取圖片尺寸");
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fbf5e6";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("無法讀取這張圖片，請改用 JPG、PNG 或 WebP 照片。"));
+    };
+    img.src = url;
+  });
+}
+
+async function handleCoverPhotoFile(file) {
+  if (!file || !file.type || !file.type.startsWith("image/")) {
+    flashCoverCaption("請選擇圖片檔案（JPG / PNG / WebP）");
+    return;
+  }
+  try {
+    let dataUrl = await resizeCoverImageToDataUrl(file, 1400, 0.88);
+    let saved = saveCoverPhotoData(dataUrl, 0);
+    // If localStorage quota is tight, retry with a more compact resolution
+    if (!saved) {
+      dataUrl = await resizeCoverImageToDataUrl(file, 960, 0.8);
+      saved = saveCoverPhotoData(dataUrl, 0);
+    }
+    applyCoverPhotoState(dataUrl, 0);
+    launchCelebration(35);
+    flashCoverCaption(saved ? "✨ 已套用並儲存專屬封面照片！" : "✨ 已套用專屬封面照片！");
+  } catch (err) {
+    flashCoverCaption(err && err.message ? err.message : "無法載入封面照片");
+  }
+}
+
+if (uploadCoverBtn && coverPhotoInput) {
+  uploadCoverBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    coverPhotoInput.click();
+  });
+}
+
+if (coverArtFrame && coverPhotoInput) {
+  coverArtFrame.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest(".cover-tools")) return;
+    coverPhotoInput.click();
+  });
+  coverArtFrame.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      coverPhotoInput.click();
+    }
+  });
+}
+
+if (coverPhotoInput) {
+  coverPhotoInput.addEventListener("change", () => {
+    const f = coverPhotoInput.files && coverPhotoInput.files[0];
+    if (f) handleCoverPhotoFile(f);
+    coverPhotoInput.value = "";
+  });
+}
+
+if (cycleCoverPosBtn) {
+  cycleCoverPosBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const nextIdx = (coverPosIdx + 1) % COVER_POSITIONS.length;
+    applyCoverPhotoState(coverPhotoImg.src, nextIdx);
+    saveCoverPhotoData(coverPhotoImg.src, nextIdx);
+    flashCoverCaption(`已切換為「${COVER_POSITIONS[nextIdx].label}」`);
+  });
+}
+
+if (resetCoverBtn) {
+  resetCoverBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    try {
+      localStorage.removeItem(LS_COVER_PHOTO);
+    } catch {}
+    applyCoverPhotoState(null);
+    flashCoverCaption("已恢復預設牡丹生日插畫");
+  });
+}
+
+if (coverDropZone) {
+  ["dragenter", "dragover"].forEach((ev) => {
+    coverDropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      coverDropZone.classList.add("drag-over");
+    });
+  });
+  ["dragleave", "drop"].forEach((ev) => {
+    coverDropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      coverDropZone.classList.remove("drag-over");
+    });
+  });
+  coverDropZone.addEventListener("drop", (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) handleCoverPhotoFile(f);
+  });
+}
+
 // Init
+loadSmartKeys();
+loadSavedCoverPhoto();
 initBirthdayCountdown();
