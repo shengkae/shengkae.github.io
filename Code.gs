@@ -215,7 +215,7 @@ var vals = sheet.getRange('A2:N100').getValues();
 var rowIdx = -1, rollingIdx = -1;
 vals.forEach(function (r, i) {
 var b = String(r[1] || '');
-if (b.indexOf(monthLabel) === 0) rowIdx = i;
+if (monthOf(r[1]) === monthLabel) rowIdx = i;
 if (b.trim() === '1Y Rolling $') rollingIdx = i;
 });
 var catAmt = {};
@@ -305,6 +305,12 @@ if (Object.prototype.toString.call(v) === '[object Date]') {
 return v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
 }
 return String(v || '').replace(/\//g, '-').slice(0, 10);
+}
+function monthOf(v) {
+if (Object.prototype.toString.call(v) === '[object Date]') {
+return v.getFullYear() + '/' + ('0' + (v.getMonth() + 1)).slice(-2);
+}
+return String(v || '').replace(/-/g, '/').slice(0, 7);
 }
 
 function todayStr() {
