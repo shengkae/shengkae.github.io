@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORS Test — Family Finance Proxy</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px}input{width:100%;padding:8px}button{padding:10px 14px;margin:6px 6px 6px 0}pre{background:#f4f4f4;padding:12px;white-space:pre-wrap;word-break:break-all}#status{font-weight:700;margin:12px 0}</style>
+</head>
+<body>
+<h1>CORS / Identity Test</h1>
+<p>Exec URL: <input id="execUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec"></p>
+<div id="status">Not run yet.</div>
+<button id="btnGet" type="button">1. GET test</button>
+<button id="btnPost" type="button">2. POST test (no token)</button>
+<button id="btnPostToken" type="button">3. POST test (with ID token)</button>
+<div id="gisBtn"></div>
+<p>ID token: <span id="idTokenState">not signed in</span></p>
+<pre id="out">Results appear here.</pre>
+<script>
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+if (params.get('exec')) $('execUrl').value = params.get('exec');
+let idToken = '';
+function show(label, obj) {
+  $('out').textContent = label + '\n' + JSON.stringify(obj, null, 2);
+}
+async function runFetch(label, init, bodyObj) {
+  const url = $('execUrl').value.trim();
+  if (!url) { $('status').textContent = 'Paste the /exec URL first.'; return; }
+  $('status').textContent = label + ' — running…';
+  try {
+    const res = await fetch(url, init);
+    const text = await res.text();
+    const looksLogin = /accounts\.google\.com|Sign in with Google|登入/i.test(text);
+    $('status').textContent = label + ' — HTTP ' + res.status + (looksLogin ? ' (looks like a Google login page)' : '');
+    show(label, { status: res.status, ok: res.ok, contentType: res.headers.get('content-type'), looksLogin: looksLogin, bodyPreview: text.slice(0, 600) });
+  } catch (e) {
+    $('status').textContent = label + ' — FETCH FAILED: ' + e.message;
+    show(label, { error: String(e && e.message || e), name: e && e.name });
+  }
+}
+$('btnGet').addEventListener('click', () => runFetch('GET', { method: 'GET' }));
+$('btnPost').addEventListener('click', () => runFetch('POST-no-token', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ping: 1 }) }));
+$('btnPostToken').addEventListener('click', () => {
+  if (!idToken) { $('status').textContent = 'Sign in with Google first (button above).'; return; }
+  runFetch('POST-with-id-token', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ idToken: idToken }) });
+});
+function onGisLoad() {
+  if (!window.google || !google.accounts || !google.accounts.id) return;
+  google.accounts.id.initialize({
+    client_id: '1051861441495-cnq59gsrivhbrveh9g451246jrr7sf8h.apps.googleusercontent.com',
+    callback: resp => {
+      idToken = resp.credential || '';
+      let email = '';
+      try { email = JSON.parse(atob(idToken.split('.')[1])).email || ''; } catch (e) {}
+      $('idTokenState').textContent = idToken ? ('signed in as ' + email + ' (token ' + idToken.slice(0, 20) + '…)') : 'no token';
+    }
+  });
+  google.accounts.id.renderButton($('gisBtn'), { theme: 'outline', size: 'large' });
+}
+window.addEventListener('load', () => setTimeout(onGisLoad, 500));
+</script>
+</body>
+</html>
