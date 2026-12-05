@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proxy Test — Family Finance Proxy</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px}input{width:100%;padding:8px}button{padding:10px 14px;margin:6px 6px 6px 0}pre{background:#f4f4f4;padding:12px;white-space:pre-wrap;word-break:break-all}#status{font-weight:700;margin:12px 0}</style>
+</head>
+<body>
+<h1>Proxy End-to-End Test</h1>
+<p>Exec URL: <input id="execUrl" type="text" value="https://script.google.com/macros/s/AKfycbyciHTpkawDzr0ou_WbRxSSOoCyRvnkTV-DPh8dNnXDsZVxwNvBEMup90tfkTmPESSP/exec"></p>
+<div id="status">Not run yet.</div>
+<div id="gisBtn"></div>
+<p>ID token: <span id="idTokenState">not signed in</span></p>
+<button id="btnPing" type="button">1. ping (with ID token)</button><br>
+<input id="imgFile" type="file" accept="image/*">
+<button id="btnExtract" type="button">2. extract (upload a receipt image)</button><br>
+<button id="btnAppend" type="button">3. append test (NT$1, store 代理測試)</button>
+<button id="btnAppend2" type="button">4. append again (expect duplicate)</button>
+<pre id="out">Results appear here.</pre>
+<script>
+const $ = id => document.getElementById(id);
+let idToken = '';
+function log(label, obj) {
+  $('out').textContent = label + '\n' + JSON.stringify(obj, null, 2);
+}
+async function post(bodyObj, label) {
+  const url = $('execUrl').value.trim();
+  $('status').textContent = label + ' — running…';
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(bodyObj) });
+    const text = await res.text();
+    let parsed; try { parsed = JSON.parse(text); } catch (e) { parsed = text.slice(0, 800); }
+    $('status').textContent = label + ' — HTTP ' + res.status;
+    log(label, { status: res.status, body: parsed });
+    return parsed;
+  } catch (e) {
+    $('status').textContent = label + ' — FETCH FAILED: ' + e.message;
+    log(label, { error: String(e && e.message || e) });
+    return null;
+  }
+}
+function needToken() {
+  if (!idToken) { $('status').textContent = 'Sign in with Google first (button above).'; return false; }
+  return true;
+}
+$('btnPing').addEventListener('click', () => { if (needToken()) post({ action: 'ping', idToken }, 'ping'); });
+$('btnExtract').addEventListener('click', () => {
+  if (!needToken()) return;
+  const f = $('imgFile').files[0];
+  if (!f) { $('status').textContent = 'Choose a receipt image first.'; return; }
+  const r = new FileReader();
+  r.onload = () => {
+    const data = String(r.result).split(',')[1];
+    post({ action: 'extract', idToken, data, mimeType: f.type || 'image/png' }, 'extract');
+  };
+  r.readAsDataURL(f);
+});
+const TEST_TX = { date: '2026/12/05', store: '代理測試', sourceType: 'manual', paymentMethod: '現金', isApplePay: false, items: [{ category: '食', amount: 1, note: 'proxy test' }], notes: 'proxy test — delete me' };
+$('btnAppend').addEventListener('click', () => { if (needToken()) post({ action: 'append', idToken, tx: TEST_TX }, 'append'); });
+$('btnAppend2').addEventListener('click', () => { if (needToken()) post({ action: 'append', idToken, tx: TEST_TX }, 'append-again'); });
+function onGisLoad() {
+  if (!window.google || !google.accounts || !google.accounts.id) return;
+  google.accounts.id.initialize({
+    client_id: '1051861441495-cnq59gsrivhbrveh9g451246jrr7sf8h.apps.googleusercontent.com',
+    callback: resp => {
+      idToken = resp.credential || '';
+      let email = '';
+      try { email = JSON.parse(atob(idToken.split('.')[1])).email || ''; } catch (e) {}
+      $('idTokenState').textContent = idToken ? ('signed in as ' + email + ' (token ' + idToken.slice(0, 20) + '…)') : 'no token';
+    }
+  });
+  google.accounts.id.renderButton($('gisBtn'), { theme: 'outline', size: 'large' });
+}
+window.addEventListener('load', () => setTimeout(onGisLoad, 500));
+</script>
+</body>
+</html>
