@@ -56,10 +56,22 @@ return jsonOut({ ok: false, error: String(err && err.message || err)});
 // ---------------------------------------------------------------------
 // Verify a Google ID token (GIS sign-in) and enforce the allowlist.
 // Returns the caller's email. Throws on any failure.
+// CacheService keys are capped at 250 chars, but a Google ID token is
+// ~1000+ chars, so hash it (SHA-256 hex) before using it as a key.
+function cacheKeyForToken(token) {
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token);
+  var hex = '';
+  for (var i = 0; i < digest.length; i++) {
+    var v = digest[i] < 0 ? digest[i] + 256 : digest[i];
+    hex += ('0' + v.toString(16)).slice(-2);
+  }
+  return 'id_' + hex;
+}
+
 function verifyIdToken(token) {
 if (!token) throw new Error('missing idToken — please sign in with Google first');
 var cache = CacheService.getScriptCache();
-var cached = cache.get('id_' + token);
+var cached = cache.get(cacheKeyForToken(token));
 if (cached) {
 var c = JSON.parse(cached);
 if (c.email && ALLOWLIST.indexOf(c.email) >= 0) return c.email;
@@ -73,7 +85,7 @@ if (info.email_verified!== 'true') throw new Error('email not verified');
 var now = Math.floor(Date.now() / 1000);
 if (info.exp && Number(info.exp) < now) throw new Error('idToken expired');
 if (ALLOWLIST.indexOf(info.email) < 0) throw new Error('not an authorized family member');
-cache.put('id_' + token, JSON.stringify({ email: info.email}), 600);
+cache.put(cacheKeyForToken(token), JSON.stringify({ email: info.email}), 600);
 return info.email;
 }
 
