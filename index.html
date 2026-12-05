@@ -3,60 +3,36 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="邱家記帳本 — 極簡好上手的家庭記帳工具，打開就能 3 秒記一筆，免設定 API 金鑰，並支援選配 AI 拍照辨識與預算追蹤。" />
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-<meta http-equiv="Pragma" content="no-cache" />
-<meta http-equiv="Expires" content="0" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self';" />
-<title>邱家記帳本 — 家庭記帳</title>
-<script>
-// 自動更新：檢查是否有新版本，有的話重新載入最新版（網址保持不變）
-(function () {
-  var VER = "202612031450";
-  try {
-    if (location.search.indexOf("v=") !== -1 && history.replaceState) history.replaceState(null, "", location.pathname);
-    var done = sessionStorage.getItem("ff-updated-to");
-    fetch("version.json?t=" + Date.now(), { cache: "no-store" })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (d && d.v && d.v !== VER && done !== d.v) {
-          sessionStorage.setItem("ff-updated-to", d.v);
-          location.href = location.pathname + "?v=" + encodeURIComponent(d.v);
-        }
-      })
-      .catch(function () {});
-  } catch (e) {}
-})();
-</script>
+<meta name="description" content="Shengkae's client-side browser tools with live API usage & token traffic monitor to prevent overspending." />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';" />
+<title>shengkae.github.io — Tools & API Usage Monitor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
-<script src="../api-usage.js"></script>
+<script src="./api-usage.js"></script>
 <style>
 :root {
-  --bg: #f5f6f8;
-  --surface: #ffffff;
-  --surface-soft: #f8fafc;
-  --surface-muted: #f1f5f9;
-  --border: #e6e9ef;
-  --border-strong: #cbd5e1;
-  --text: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #6b7280;
-  --brand: #059669;
-  --brand-hover: #047857;
-  --brand-soft: #ecfdf5;
-  --brand-ring: rgba(5, 150, 105, 0.16);
-  --accent: #0284c7;
-  --accent-soft: #e0f2fe;
-  --warn: #d97706;
-  --warn-soft: #fffbeb;
-  --danger: #dc2626;
-  --danger-soft: #fef2f2;
-  --shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 4px 14px rgba(17, 24, 39, 0.04);
-  --radius-xl: 20px;
-  --radius-lg: 14px;
-  --radius-md: 10px;
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-elevated: #263449;
+  --surface-subtle: #151f32;
+  --border: #334155;
+  --border-strong: #475569;
+  --text: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --primary: #38bdf8;
+  --primary-hover: #0ea5e9;
+  --primary-soft: rgba(56, 189, 248, 0.14);
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.14);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.15);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
 }
 
 * { box-sizing: border-box; }
@@ -74,1782 +50,913 @@ html, body {
 .num { font-variant-numeric: tabular-nums; }
 .hidden { display: none !important; }
 
-.wrap {
-  max-width: 540px;
+.container {
+  max-width: 920px;
   margin: 0 auto;
-  padding: 18px 14px 56px;
+  padding: 36px 18px 64px;
 }
 
 /* Header */
-.header {
+.hero {
   display: flex;
-  align-items: center;
   justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 24px;
 }
 
-.header-left {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.app-title {
+.hero h1 {
   margin: 0;
-  font-size: 1.3rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.home-link {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  text-decoration: none;
-}
-.home-link:hover { color: var(--text); text-decoration: underline; }
-
-.gear-btn {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-secondary);
-  border-radius: 999px;
-  padding: 7px 13px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.15s ease;
-}
-.gear-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-/* Cards */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  padding: 18px;
-  box-shadow: var(--shadow);
-  margin-bottom: 14px;
-}
-
-/* Budget Strip */
-.budget-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.budget-month {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.budget-rem {
-  font-size: 1.55rem;
+  font-size: 1.85rem;
   font-weight: 700;
   letter-spacing: -0.025em;
-  line-height: 1.2;
-}
-.budget-rem.ok { color: var(--brand); }
-.budget-rem.warn { color: var(--warn); }
-.budget-rem.over { color: var(--danger); }
-
-.track {
-  width: 100%;
-  height: 8px;
-  background: var(--surface-muted);
-  border-radius: 999px;
-  overflow: hidden;
-  margin: 10px 0 8px;
 }
 
-.fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--brand);
-  transition: width 0.4s ease, background-color 0.2s;
-}
-.fill.warn { background: var(--warn); }
-.fill.over { background: var(--danger); }
-
-.budget-sub {
-  font-size: 0.8rem;
+.hero p {
+  margin: 4px 0 0;
   color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+/* Card & Panels */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.panel-head {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  align-items: center;
   flex-wrap: wrap;
-}
-
-/* Segmented Tabs */
-.tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--surface-muted);
-  padding: 4px;
-  border-radius: var(--radius-lg);
-  gap: 4px;
+  gap: 10px;
   margin-bottom: 16px;
 }
 
-.tab-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 0.92rem;
-  font-weight: 600;
-  padding: 9px 10px;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.tab-btn.active {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.08);
-}
-
-/* Inputs */
-.amount-box {
-  position: relative;
-  margin-bottom: 14px;
-}
-
-.currency {
-  position: absolute;
-  left: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.amount-input {
-  width: 100%;
-  height: 58px;
-  padding: 0 16px 0 58px;
-  font-size: 1.7rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text);
-  background: var(--surface-soft);
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-lg);
-  font-family: inherit;
-  transition: all 0.15s ease;
-}
-.amount-input:focus {
-  outline: none;
-  background: var(--surface);
-  border-color: var(--brand);
-  box-shadow: 0 0 0 4px var(--brand-ring);
-}
-
-/* 3x3 Visual Category Grid */
-.cat-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.cat-tile {
+.panel-title-wrap {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 10px 6px;
-  border: 1.5px solid var(--border);
-  background: var(--surface-soft);
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--text-secondary);
-  transition: all 0.14s ease;
-  min-height: 64px;
-}
-.cat-tile:hover {
-  background: var(--surface);
-  border-color: var(--border-strong);
-}
-.cat-tile.selected {
-  background: var(--brand-soft);
-  border-color: var(--brand);
-  color: var(--brand-hover);
-}
-.cat-emoji { font-size: 1.3rem; line-height: 1; }
-.cat-name { font-size: 0.8rem; font-weight: 600; }
-
-/* Regular Form Inputs */
-.input, .select, .textarea {
-  width: 100%;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  font-size: 0.94rem;
-  color: var(--text);
-  font-family: inherit;
-  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
-}
-.input:focus, .select:focus, .textarea:focus {
-  outline: none;
-  background: var(--surface);
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px var(--brand-ring);
-}
-
-.field { margin-bottom: 12px; }
-.field-label {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 5px;
-}
-
-/* Compact Payment Row */
-.pay-row {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.pay-chip {
-  flex: 1 1 auto;
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
-  color: var(--text-secondary);
-  border-radius: 999px;
-  padding: 7px 10px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  text-align: center;
-  white-space: nowrap;
-  transition: all 0.14s ease;
-}
-.pay-chip:hover { border-color: var(--border-strong); color: var(--text); }
-.pay-chip.selected {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: #0369a1;
-}
-
-/* Collapsible More Options */
-.more-details {
-  margin-bottom: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
-}
-.more-summary {
-  list-style: none;
-  padding: 9px 12px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.more-summary::-webkit-details-marker { display: none; }
-.more-body {
-  padding: 12px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-}
-
-.grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-@media (max-width: 440px) {
-  .grid-2 { grid-template-columns: 1fr; }
+  flex-wrap: wrap;
 }
 
-/* Buttons */
-.btn {
+.panel-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Status badges */
+.pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
-.btn-primary {
-  background: var(--brand);
-  color: #ffffff;
-  width: 100%;
-  min-height: 50px;
-  font-size: 1rem;
-  border-radius: var(--radius-lg);
-}
-.btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
-
-.btn-outline {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--text-secondary);
-}
-.btn-outline:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text); }
-
-.btn-ghost {
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-}
-.btn-ghost:hover:not(:disabled) { background: var(--border); color: var(--text); }
-
-.btn-danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-  border-color: #fecaca;
-}
-.btn-danger:hover:not(:disabled) { background: #fee2e2; }
-
-.btn-sm { padding: 6px 10px; font-size: 0.8rem; min-height: 32px; }
-.btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-
-/* Banners & Toast */
-.banner {
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  font-size: 0.85rem;
-  margin-top: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.banner-ok { background: var(--brand-soft); color: #065f46; border: 1px solid #a7f3d0; }
-.banner-warn { background: var(--warn-soft); color: #92400e; border: 1px solid #fde68a; }
-.banner-err { background: var(--danger-soft); color: #991b1b; border: 1px solid #fecaca; }
-
-/* Photo Upload Dropzone */
-.dropzone {
-  border: 2px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface-soft);
-  padding: 32px 16px;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.dropzone:hover, .dropzone.dragover {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-}
-.dropzone-icon { font-size: 2.2rem; line-height: 1; margin-bottom: 8px; }
-.dropzone-title { margin: 0; font-size: 1rem; font-weight: 700; }
-.dropzone-sub { margin: 4px 0 0; font-size: 0.82rem; color: var(--text-muted); }
-
-.scan-locked {
-  text-align: center;
-  padding: 24px 14px;
-  background: var(--surface-soft);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-}
-.scan-locked p {
-  margin: 0 0 12px;
-  font-size: 0.88rem;
-  color: var(--text-secondary);
-}
-
-/* Split rows */
-.split-row {
-  display: grid;
-  grid-template-columns: 1.1fr 0.8fr auto;
-  gap: 6px;
-  margin-bottom: 8px;
-  align-items: center;
-}
-
-/* Ledger List */
-.list-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.list-title { margin: 0; font-size: 1rem; font-weight: 700; }
-
-.tx-list { display: flex; flex-direction: column; gap: 8px; }
-
-.tx-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 12px;
-  border-radius: var(--radius-lg);
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-}
-
-.tx-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.2rem;
-  flex-shrink: 0;
-}
-
-.tx-info { flex: 1; min-width: 0; }
-.tx-title {
-  font-weight: 700;
-  font-size: 0.94rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tx-sub {
-  font-size: 0.77rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tx-right { text-align: right; flex-shrink: 0; }
-.tx-amt { font-weight: 700; font-size: 0.98rem; }
-.tx-amt.excluded { color: var(--text-muted); text-decoration: line-through; }
-
-.tx-ops {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 2px;
-}
-.tx-op {
-  border: none;
-  background: none;
-  padding: 0;
+  gap: 5px;
   font-size: 0.75rem;
-  color: var(--text-muted);
-  cursor: pointer;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill-ok { background: var(--success-soft); color: var(--success); }
+.pill-warn { background: var(--warning-soft); color: var(--warning); }
+.pill-over { background: var(--danger-soft); color: var(--danger); }
+.pill-neutral { background: rgba(148, 163, 184, 0.14); color: var(--text-secondary); }
+.pill-api { background: var(--primary-soft); color: var(--primary); }
+
+/* Buttons & Inputs */
+.btn, .select, .input {
   font-family: inherit;
-}
-.tx-op:hover { color: var(--text); text-decoration: underline; }
-.tx-op.del:hover { color: var(--danger); }
-
-.empty {
-  text-align: center;
-  padding: 26px 12px;
-  color: var(--text-muted);
-  font-size: 0.88rem;
-}
-
-/* Breakdown */
-.breakdown {
-  margin-bottom: 14px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-}
-.cat-bar-row { margin-bottom: 8px; }
-.cat-bar-row:last-child { margin-bottom: 0; }
-.cat-bar-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.82rem;
-  margin-bottom: 3px;
-}
-
-/* Modal */
-.modal-bg {
-  position: fixed;
-  inset: 0;
-  background: rgba(17, 24, 39, 0.5);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 14px;
-}
-.modal {
-  background: var(--surface);
-  border-radius: var(--radius-xl);
-  width: 100%;
-  max-width: 480px;
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: 20px;
-  box-shadow: 0 20px 50px rgba(17, 24, 39, 0.25);
-}
-.modal-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-}
-.modal-head h2 { margin: 0; font-size: 1.05rem; }
-.close-x {
-  border: none;
-  background: var(--surface-muted);
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 1rem;
-  color: var(--text-secondary);
-}
-.close-x:hover { background: var(--border); color: var(--text); }
-
-.sec-block {
-  padding-bottom: 14px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-.sec-block:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
-
-.hint { font-size: 0.76rem; color: var(--text-muted); margin: 5px 0 0; }
-.hint a { color: var(--accent); }
-
-.report-box {
-  margin-top: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
+  border-radius: var(--radius-sm);
   font-size: 0.84rem;
 }
 
-footer {
-  text-align: center;
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  padding: 7px 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-decoration: none;
+}
+.btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+}
+
+.btn-primary {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #ffffff;
+}
+.btn-primary:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #0f172a;
+}
+
+.btn-danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.select, .input {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 7px 10px;
+}
+.select:focus, .input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+/* KPI Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+@media (max-width: 720px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+.kpi {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.kpi-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-top: 4px;
+  letter-spacing: -0.02em;
+}
+
+.kpi-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.bar-track {
+  width: 100%;
+  height: 7px;
+  background: #0f172a;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--success);
+  transition: width 0.35s ease, background-color 0.2s;
+}
+.bar-fill.warn { background: var(--warning); }
+.bar-fill.over { background: var(--danger); }
+
+/* Settings drawer */
+.settings-drawer {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+@media (max-width: 640px) {
+  .settings-grid { grid-template-columns: 1fr; }
+}
+
+.field label {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+.field .input { width: 100%; }
+
+/* Tables */
+.subhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 10px;
+}
+
+.subhead h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.collapsible-block {
+  margin: 14px 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.collapsible-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.86rem;
+  transition: background-color 0.15s ease;
+}
+.collapsible-summary::-webkit-details-marker { display: none; }
+.collapsible-summary:hover { background: rgba(56, 189, 248, 0.06); }
+
+.collapsible-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.collapsible-chevron {
+  display: inline-block;
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+  font-size: 0.78rem;
+}
+.collapsible-block[open] .collapsible-chevron { transform: rotate(90deg); }
+
+.collapsible-title {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.collapsible-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.collapsible-action {
+  font-size: 0.76rem;
+  color: var(--primary);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.collapsible-block[open] .collapsible-action-open { display: none; }
+.collapsible-block:not([open]) .collapsible-action-close { display: none; }
+
+.collapsible-body {
+  border-top: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+th, td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+  vertical-align: middle;
+}
+
+th {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  background: rgba(15, 23, 42, 0.45);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
+
+.text-right { text-align: right; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.78rem; }
+
+.tool-cell-link {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tool-cell-link:hover { color: var(--primary); text-decoration: underline; }
+
+.subtext {
+  display: block;
   font-size: 0.74rem;
   color: var(--text-muted);
-  margin-top: 18px;
+  margin-top: 2px;
+}
+
+.model-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.model-chip {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.model-chip strong { color: var(--text); }
+
+.notice {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+.notice a { color: var(--primary); text-decoration: underline; }
+
+.empty-cell {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 20px 12px;
+}
+
+/* Tools Directory */
+.section-heading {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin: 28px 0 12px;
+}
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .tools-grid { grid-template-columns: 1fr; }
+}
+
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.tool-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+  background: var(--surface-elevated);
+}
+
+.tool-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tool-card h2 {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+}
+
+.tool-card p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
 }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="container">
 
-  <!-- Header -->
-  <header class="header">
-    <div class="header-left">
-      <h1 class="app-title">🧾 邱家記帳本</h1>
-      <a href="https://shengkae.github.io/" class="home-link">← 首頁</a>
+  <header class="hero">
+    <div>
+      <h1>Shengkae's Tools</h1>
+      <p>Small browser tools, running client-side — with live API & token traffic tracking.</p>
     </div>
-    <button id="openSettingsBtn" type="button" class="gear-btn" aria-label="開啟設定">⚙️ 設定</button>
+    <div class="controls">
+      <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer" class="btn">📊 AI Studio 官方用量</a>
+      <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer" class="btn">💳 Cloud 帳單中心</a>
+    </div>
   </header>
 
-  <!-- Budget Strip -->
-  <section class="card" aria-label="本月預算">
-    <div class="budget-row">
-      <span id="budgetMonthLabel" class="budget-month"></span>
-      <span id="budgetRemaining" class="budget-rem ok num">剩餘 NT$100,000</span>
-    </div>
-    <div class="track">
-      <div id="budgetBar" class="fill" style="width: 0%"></div>
-    </div>
-    <div class="budget-sub num">
-      <span id="budgetSpent">已花 NT$0 / NT$100,000</span>
-      <span id="budgetCount">0 筆</span>
-    </div>
-  </section>
-
-  <!-- Primary Action Card -->
-  <section class="card" aria-label="記一筆">
-    <div class="tabs" role="tablist">
-      <button id="tabManual" type="button" class="tab-btn active" role="tab" aria-selected="true">✍️ 記一筆</button>
-      <button id="tabScan" type="button" class="tab-btn" role="tab" aria-selected="false">📷 拍收據</button>
+  <!-- API Usage & Token Traffic Monitor -->
+  <section class="panel" aria-label="API 使用狀況與 Token 流量監控">
+    <div class="panel-head">
+      <div class="panel-title-wrap">
+        <h2 class="panel-title">🛡️ API 使用狀況與 Token 流量（防超支監控）</h2>
+        <span id="guardBadge" class="pill pill-ok">● 正常</span>
+      </div>
+      <div class="controls">
+        <select id="monthSelect" class="select num" aria-label="選擇統計月份"></select>
+        <button id="toggleCapBtn" type="button" class="btn">⚙️ 上限設定</button>
+      </div>
     </div>
 
-    <!-- Panel 1: 3-Second Manual Entry -->
-    <div id="panelManual">
-      <div id="editBanner" class="banner banner-warn hidden" style="margin-top:0; margin-bottom:12px;">
-        <span>✏️ 修改這筆紀錄中</span>
-        <button id="cancelEditBtn" type="button" class="btn btn-outline btn-sm">取消</button>
-      </div>
-
-      <div class="amount-box">
-        <span class="currency">NT$</span>
-        <input id="mnTotal" type="number" inputmode="numeric" min="0" step="1" placeholder="輸入金額" class="amount-input num" aria-label="消費金額" />
-      </div>
-
-      <div id="mnCatGrid" class="cat-grid" role="radiogroup" aria-label="選擇分類"></div>
-
-      <div class="field">
-        <input id="mnStore" type="text" list="storeSuggestions" placeholder="去了哪裡或買了什麼？（選填，如：全聯、午餐）" class="input" autocomplete="off" aria-label="商店或項目" />
-        <datalist id="storeSuggestions"></datalist>
-      </div>
-
-      <div id="mnPayRow" class="pay-row" role="radiogroup" aria-label="支付方式">
-        <button type="button" class="pay-chip selected" data-pay="現金" data-ap="0">💵 現金</button>
-        <button type="button" class="pay-chip" data-pay="信用卡" data-ap="0">💳 信用卡</button>
-        <button type="button" class="pay-chip" data-pay="信用卡" data-ap="1">🍎 Apple Pay</button>
-        <button type="button" class="pay-chip" data-pay="LINE Pay" data-ap="0">💚 LINE Pay</button>
-      </div>
-
-      <details id="mnMoreDetails" class="more-details">
-        <summary class="more-summary">
-          <span>更多選項（日期 · 備註 · 拆帳）</span>
-          <span id="mnDateSummary" class="num" style="color:var(--text-muted); font-weight:500;">今天</span>
-        </summary>
-        <div class="more-body">
-          <div class="grid-2">
-            <div class="field">
-              <label class="field-label" for="mnDate">日期</label>
-              <input id="mnDate" type="date" class="input" />
-            </div>
-            <div class="field">
-              <label class="field-label" for="mnPayCustom">自訂支付方式（選填）</label>
-              <input id="mnPayCustom" type="text" placeholder="如：悠遊卡、轉帳" class="input" />
-            </div>
-          </div>
-          <div class="field">
-            <label class="field-label" for="mnNote">備註（選填）</label>
-            <input id="mnNote" type="text" placeholder="補充說明" class="input" />
-          </div>
-          <div class="field">
-            <label style="font-size:0.82rem; color:var(--text-secondary); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-              <input id="mnSplitCheck" type="checkbox" />
-              <span>拆成多筆分類（例：超市同時買生鮮與日用品）</span>
-            </label>
-            <div id="mnSplitBox" class="hidden" style="margin-top:8px;">
-              <div id="mnSplitItems"></div>
-              <button id="mnAddSplitBtn" type="button" class="btn btn-outline btn-sm">＋ 新增拆帳項目</button>
-            </div>
-          </div>
-          <label style="font-size:0.82rem; color:var(--text-secondary); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-            <input id="mnExcluded" type="checkbox" />
-            <span>不計入支出（轉帳 / 投資 / 收入）</span>
-          </label>
+    <!-- Collapsible Budget / Cap Settings -->
+    <div id="capDrawer" class="settings-drawer hidden">
+      <div class="settings-grid">
+        <div class="field">
+          <label for="capUsdInput">每月費用上限（USD）</label>
+          <input id="capUsdInput" type="number" min="0.1" step="0.5" class="input num" />
         </div>
-      </details>
-
-      <button id="mnSaveBtn" type="button" class="btn btn-primary">✅ 記下來</button>
-      <div id="mnFeedback" class="banner banner-ok hidden"></div>
-    </div>
-
-    <!-- Panel 2: Optional Photo AI Recognition -->
-    <div id="panelScan" class="hidden">
-      <div id="scanLocked" class="scan-locked hidden">
-        <div style="font-size:2rem; margin-bottom:6px;">📷</div>
-        <p><strong>拍照自動辨識</strong>需要先用 Google 帳號登入（家人帳號即可，不用貼任何金鑰）。<br />不想登入的話，直接切回「✍️ 記一筆」就能立即記帳！</p>
-        <div class="btn-row" style="justify-content:center;">
-          <div id="gisLockedBtn"></div>
-          <button id="backToManualBtn" type="button" class="btn btn-outline btn-sm">回到手動記帳</button>
+        <div class="field">
+          <label for="capTokenInput">每月 Token 流量上限</label>
+          <input id="capTokenInput" type="number" min="10000" step="100000" class="input num" />
+        </div>
+        <div class="field">
+          <label for="rateTwdInput">參考匯率（1 USD = NT$）</label>
+          <input id="rateTwdInput" type="number" min="1" step="0.5" class="input num" />
         </div>
       </div>
-
-      <div id="scanReady">
-        <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="拍收據或選擇檔案">
-          <div class="dropzone-icon">📸</div>
-          <p class="dropzone-title">點此拍收據 / 選擇照片</p>
-          <p class="dropzone-sub">支援收據照片或帳單 PDF（上限 15 MB）</p>
-          <input id="fileInput" type="file" accept="image/*,.pdf" class="hidden" />
-          <p id="fileName" class="hint hidden" style="color:var(--brand); font-weight:600; margin-top:8px;"></p>
+      <div class="controls" style="justify-content: space-between;">
+        <label style="font-size:0.82rem; color:var(--text-secondary); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+          <input id="blockOnCapInput" type="checkbox" />
+          <span>達上限時於工具內跳出防超支確認提醒（防止誤耗費）</span>
+        </label>
+        <div class="controls">
+          <span id="capSavedMsg" class="hidden" style="font-size:0.8rem; color:var(--success); font-weight:600;">✅ 已儲存</span>
+          <button id="saveCapBtn" type="button" class="btn btn-primary">儲存上限</button>
         </div>
-
-        <div class="btn-row" style="justify-content:space-between; margin-top:10px;">
-          <label style="font-size:0.82rem; color:var(--text-secondary); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-            <input id="isStatementCheck" type="checkbox" />
-            <span>這是信用卡帳單 PDF（可覆蓋重複收據）</span>
-          </label>
-          <button id="processBtn" type="button" class="btn btn-outline btn-sm hidden">🔄 重試</button>
-        </div>
-
-        <div id="processStatus" class="hidden" style="margin-top:12px;">
-          <div id="processLabel" style="font-size:0.83rem; color:var(--text-secondary); margin-bottom:4px;"></div>
-          <div class="track" style="margin:0;">
-            <div id="processBar" class="fill" style="width:0%; background:var(--accent);"></div>
-          </div>
-        </div>
-        <div id="errorMsg" class="banner banner-err hidden"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- AI Recognition Review Card -->
-  <section id="reviewSec" class="card hidden" aria-label="核對辨識結果">
-    <div class="list-head" style="margin-bottom:6px;">
-      <h2 class="list-title">🧠 辨識完成，請核對</h2>
-      <button id="discardTxBtn" type="button" class="btn btn-ghost btn-sm">捨棄</button>
-    </div>
-    <p id="reviewNote" class="hint" style="margin-top:0; margin-bottom:12px;"></p>
-
-    <div class="grid-2">
-      <div class="field">
-        <label class="field-label" for="rvStore">商店 / 來源</label>
-        <input id="rvStore" class="input" />
-      </div>
-      <div class="field">
-        <label class="field-label" for="rvTotal">總金額（NT$）</label>
-        <input id="rvTotal" type="number" min="0" step="1" class="input num" />
-      </div>
-      <div class="field">
-        <label class="field-label" for="rvDate">日期</label>
-        <input id="rvDate" type="date" class="input" />
-      </div>
-      <div class="field">
-        <label class="field-label" for="rvPay">支付方式</label>
-        <input id="rvPay" class="input" />
       </div>
     </div>
 
-    <div class="field">
-      <label class="field-label">分類明細</label>
-      <div id="rvItems"></div>
-      <button id="addItemBtn" type="button" class="btn btn-outline btn-sm">＋ 新增分類</button>
-    </div>
-
-    <div class="btn-row" style="margin-bottom:10px;">
-      <label style="font-size:0.82rem; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-        <input id="rvApplePay" type="checkbox" /> 🍎 Apple Pay
-      </label>
-      <label style="font-size:0.82rem; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-        <input id="rvExcluded" type="checkbox" /> 🚫 不計入支出
-      </label>
-    </div>
-
-    <div class="field">
-      <label class="field-label" for="rvNotes">備註</label>
-      <input id="rvNotes" class="input" />
-    </div>
-
-    <button id="saveTxBtn" type="button" class="btn btn-primary">✅ 確認存入</button>
-    <div id="saveMsg" class="banner banner-ok hidden"></div>
-  </section>
-
-  <!-- Monthly Ledger -->
-  <section class="card" aria-label="本月明細">
-    <div class="list-head">
-      <h2 class="list-title">📒 本月明細</h2>
-      <div class="btn-row">
-        <select id="filterMonth" class="select num" style="width:auto; padding:6px 10px; font-size:0.82rem;" aria-label="選擇月份"></select>
-        <button id="toggleStatsBtn" type="button" class="btn btn-outline btn-sm">📊 統計</button>
+    <!-- Summary KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">本月預估 API 費用</div>
+        <div id="kpiCost" class="kpi-value num">$0.0000</div>
+        <div id="kpiCostSub" class="kpi-sub num">≈ NT$0 / 上限 $5.00 USD</div>
+        <div class="bar-track"><div id="costBar" class="bar-fill" style="width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">本月 Token 總流量</div>
+        <div id="kpiTokens" class="kpi-value num">0</div>
+        <div id="kpiTokensSub" class="kpi-sub num">輸入 0 · 輸出/思考 0</div>
+        <div class="bar-track"><div id="tokenBar" class="bar-fill" style="width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">本月 API 呼叫次數</div>
+        <div id="kpiCalls" class="kpi-value num">0 次</div>
+        <div id="kpiCallsSub" class="kpi-sub num">成功 0 · 失敗 0</div>
       </div>
     </div>
 
-    <div id="catBreakdown" class="breakdown hidden"></div>
-    <div id="ledgerList" class="tx-list"></div>
-    <div id="ledgerEmpty" class="empty">這個月還沒有記帳紀錄，從上方輸入金額就能開始。</div>
-  </section>
-
-  <footer>
-    邱家記帳本 · 所有記帳資料只存在您的手機瀏覽器中，不上傳至外部伺服器。
-  </footer>
-</div>
-
-<!-- Settings Modal (Cleanly split: Family General vs Admin Advanced) -->
-<div id="settingsModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-  <div class="modal">
-    <div class="modal-head">
-      <h2 id="settingsTitle">⚙️ 設定</h2>
-      <button id="closeSettingsBtn" type="button" class="close-x" aria-label="關閉設定">✕</button>
-    </div>
-
-    <!-- Section 1: Family General -->
-    <div class="sec-block">
-      <label class="field-label" for="budgetLimitInput">🎯 每月預算上限（NT$）</label>
-      <div class="btn-row">
-        <input id="budgetLimitInput" type="number" min="1000" step="1000" class="input num" style="flex:1;" />
-        <button id="saveBudgetBtn" type="button" class="btn btn-outline btn-sm">套用</button>
-      </div>
-    </div>
-
-    <!-- Section 2: Reports & Backup -->
-    <div class="sec-block">
-      <div class="field-label">📋 預算報告與資料備份</div>
-      <div class="btn-row">
-        <button id="reportBtn" type="button" class="btn btn-outline btn-sm">✉️ 產生預算報告</button>
-        <button id="exportBtn" type="button" class="btn btn-outline btn-sm">📥 匯出 CSV</button>
-        <button id="clearAllBtn" type="button" class="btn btn-danger btn-sm">清空帳本</button>
-      </div>
-      <div id="reportActions" class="btn-row hidden" style="margin-top:8px;">
-        <button id="copyHtmlBtn" type="button" class="btn btn-ghost btn-sm">複製報告 HTML</button>
-        <button id="gmailBtn" type="button" class="btn btn-ghost btn-sm">用 Gmail 寄出</button>
-        <span id="copyMsg" class="hint hidden" style="color:var(--brand); margin:0;">✅ 已複製</span>
-      </div>
-      <div id="reportPreview" class="report-box hidden"></div>
-    </div>
-
-    <!-- Section 3: Admin / Advanced (collapsed by default so family never sees key jargon) -->
-    <details id="adminDetails" class="more-details" style="margin-bottom:0;">
-      <summary class="more-summary">
-        <span>🔐 進階設定（AI 辨識與 Google 試算表同步）</span>
-        <span id="adminStatusPill" style="font-size:0.74rem; color:var(--text-muted);">選用</span>
+    <!-- Per-Tool API Status Table (collapsed to one line by default) -->
+    <details id="toolUsageDetails" class="collapsible-block">
+      <summary class="collapsible-summary">
+        <span class="collapsible-left">
+          <span class="collapsible-chevron" aria-hidden="true">▸</span>
+          <span class="collapsible-title">各工具 API 使用狀況列表</span>
+          <span id="monthSummaryNote" class="collapsible-meta num"></span>
+        </span>
+        <span class="collapsible-action collapsible-action-open">展開</span>
+        <span class="collapsible-action collapsible-action-close">收合</span>
       </summary>
-      <div class="more-body">
-        <div class="sec-block">
-          <div class="field-label">👤 Google 登入（AI 辨識與試算表同步）</div>
-          <p id="authStatus" class="hint" style="margin-top:0; margin-bottom:8px; font-weight:600;">尚未登入 — 拍照辨識與試算表同步需要先登入 Google 帳號。</p>
-          <div class="btn-row">
-            <div id="gisSettingsBtn"></div>
-            <button id="signOutBtn" type="button" class="btn btn-ghost btn-sm hidden">登出</button>
-          </div>
-          <p class="hint">只認邱家家人的 Google 帳號。AI 金鑰由家庭代理保管，不會出現在這個網頁或你的手機上。</p>
-
-          <div class="grid-2" style="margin-top:10px;">
-            <div>
-              <label class="field-label" for="modelSelect">辨識模型</label>
-              <select id="modelSelect" class="select">
-                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（最省費）</option>
-                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（平衡）</option>
-                <option value="gemini-3-flash-preview" selected>gemini-3-flash-preview（準確）</option>
-                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-                <option value="gemini-3.5-flash">gemini-3.5-flash</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="gmailInput">報告收件 Gmail</label>
-              <input id="gmailInput" type="email" autocomplete="off" placeholder="選填" class="input" />
-            </div>
-          </div>
-        </div>
-
-        <div class="sec-block">
-          <div class="field-label">📊 Google 試算表同步</div>
-          <p id="sheetStatus" class="hint">登入後，記帳時會透過家庭代理自動同步到共用試算表。</p>
-          <div class="btn-row">
-            <button id="retrySyncBtn" type="button" class="btn btn-outline btn-sm">補同步未同步紀錄</button>
-          </div>
-          <p id="retrySyncStatus" class="hint"></p>
-        </div>
+      <div class="collapsible-body">
+        <table>
+          <thead>
+            <tr>
+              <th>工具</th>
+              <th>API / 狀態</th>
+              <th class="text-right">呼叫次數</th>
+              <th class="text-right">輸入 / 輸出 Token</th>
+              <th class="text-right">總 Token</th>
+              <th class="text-right">預估費用</th>
+            </tr>
+          </thead>
+          <tbody id="toolUsageBody"></tbody>
+        </table>
       </div>
     </details>
+
+    <!-- Per-Model Breakdown (shown when Gemini calls exist) -->
+    <div id="modelBreakdownWrap" class="hidden">
+      <div class="subhead">
+        <h3>依模型統計與參考費率（每 100 萬 Tokens，輸入 / 輸出）</h3>
+      </div>
+      <div id="modelChips" class="model-chips"></div>
+    </div>
+
+    <!-- Recent API Traffic Log -->
+    <div class="subhead">
+      <h3>近期 API 呼叫與 Token 流量明細</h3>
+      <div class="controls">
+        <button id="exportUsageBtn" type="button" class="btn">匯出 CSV</button>
+        <button id="clearUsageBtn" type="button" class="btn btn-danger">清除紀錄</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>時間</th>
+            <th>工具 / 用途</th>
+            <th>API / 模型</th>
+            <th class="text-right">輸入</th>
+            <th class="text-right">輸出 (+思考)</th>
+            <th class="text-right">總 Token</th>
+            <th class="text-right">預估費用</th>
+            <th>狀態</th>
+          </tr>
+        </thead>
+        <tbody id="recentLogBody"></tbody>
+      </table>
+    </div>
+    <div id="showMoreWrap" class="hidden" style="text-align:center; margin-top:10px;">
+      <button id="showMoreBtn" type="button" class="btn">顯示本月全部紀錄</button>
+    </div>
+
+    <div class="notice">
+      💡 <strong>防超支說明：</strong>本監控表即時統計<strong>此瀏覽器</strong>內各工具的實際回傳 Token（含 Gemini 思考 Tokens）並依付費階級費率估算費用（若使用免費階級則實際帳單為 $0）。
+      由於網頁版資料僅存於各別裝置的瀏覽器，若家人有多支手機共用同一組 API 金鑰，請定期點上方
+      <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer">Google AI Studio 用量</a>
+      或
+      <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer">Google Cloud 帳單中心</a>
+      檢視全裝置總額並設定月費預算警示。
+    </div>
+  </section>
+
+  <!-- Tools Directory -->
+  <h2 class="section-heading">🧰 所有工具</h2>
+  <div class="tools-grid">
+    <a href="./family-finance/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>🧾 邱家財務管家</h2>
+          <span class="pill pill-api">Gemini API</span>
+        </div>
+        <p>Family AI Financial Manager — manual receipt entry or Gemini AI receipt/statement scanning, Chiu family rules, de-dup, and NT$100k monthly budget.</p>
+      </div>
+    </a>
+
+    <a href="./ai-checker/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>AI Doc Checker</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Upload a document or paste text to estimate how much of it reads as AI-generated — then humanize it to lower the score.</p>
+      </div>
+    </a>
+
+    <a href="./screen-capture-pdf/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>Continuous Screen Capture Tool</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Continuously capture screenshots from any browser tab, window, or screen, detect duplicates, and export them as a PDF.</p>
+      </div>
+    </a>
+
+    <a href="./transcriber/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>MP3 to Text Transcriber</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Transcribe MP3 and other audio files to text with timestamps, using Whisper running entirely in your browser. English and Chinese supported.</p>
+      </div>
+    </a>
+
+    <a href="./photo-splitter/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>✂️ Photo Splitter</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Upload a scanned page with multiple photos and auto-detect/split them into individual files, or split by grid / equal strips. Download as ZIP.</p>
+      </div>
+    </a>
+
+    <a href="./negotiation-tips/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>🤝 談判實戰手冊</h2>
+          <span class="pill pill-neutral">本機 · $0</span>
+        </div>
+        <p>Negotiation playbook from Liu Birong's NTUST EMBA course — 13 real-life scenarios, five negotiation structures, and searchable podcast links.</p>
+      </div>
+    </a>
+
+    <a href="./video2audio/" class="tool-card">
+      <div>
+        <div class="tool-card-top">
+          <h2>🎂 给妈妈 Amy Chung 的 80 岁生日礼物</h2>
+          <span class="pill pill-ok">線上轉 MP3 · 樂齡大字體 APK $0</span>
+        </div>
+        <p>12 月 5 日八秩華誕專屬獻禮！網頁版支援影片檔案／連結轉檔與智慧中文命名，並附專為長輩打造的極簡大字體 MP3 + 剪輯 Android 離線安裝檔（video2audio.apk v2.0.0）。</p>
+      </div>
+    </a>
   </div>
+
 </div>
 
-<script type="module">
-/* ================================================================
-   邱家記帳本 — Ultra-simple family bookkeeping, 100% client-side.
-   Zero keys or personal financial identifiers in public source.
-   ================================================================ */
-const $ = id => document.getElementById(id);
-const LS_SETTINGS = "chiu-finance-v1";
-const LS_TX = "chiu-finance-tx-v1";
-const LS_AUTHED = "chiu-finance-authed";
-// Family proxy (Apps Script web app). The Gemini key lives in the proxy's
-// Script Properties — never in this page. The OAuth Client ID and sheet ID
-// below are public identifiers, not secrets.
-const PROXY_URL = "https://script.google.com/macros/s/AKfycbyciHTpkawDzr0ou_WbRxSSOoCyRvnkTV-DPh8dNnXDsZVxwNvBEMup90tfkTmPESSP/exec";
-const GOOGLE_CLIENT_ID = "1051861441495-cnq59gsrivhbrveh9g451246jrr7sf8h.apps.googleusercontent.com";
-const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB guard
+<script>
+(function () {
+  "use strict";
+  var API = window.ShengkaeApiUsage;
+  if (!API) return;
 
-const CATEGORY_DEFS = [
-  { key: "【食 (Food)】", short: "餐飲", icon: "🍜" },
-  { key: "【住 (Housing)】", short: "居家", icon: "🏠" },
-  { key: "【行 (Transport)】", short: "交通", icon: "🚗" },
-  { key: "【衣/用品 (Shopping)】", short: "日用品", icon: "🛍️" },
-  { key: "【醫療 (Health)】", short: "醫療", icon: "🏥" },
-  { key: "【教育 (Education)】", short: "教育", icon: "📚" },
-  { key: "【娛樂 (Entertainment)】", short: "娛樂", icon: "🎬" },
-  { key: "【財務/稅務 (Finance)】", short: "財務稅務", icon: "💰" },
-  { key: "【現金提領 (Cash)】", short: "領現金", icon: "💵" },
-];
-const CATEGORIES = CATEGORY_DEFS.map(c => c.key);
-const ALLOWED_MODELS = new Set([
-  "gemini-3-flash-preview",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite"
-]);
+  var $ = function (id) { return document.getElementById(id); };
+  var showAllLogs = false;
 
-function catDef(cat) {
-  return CATEGORY_DEFS.find(c => c.key === cat) || { key: cat || "", short: cat || "其他", icon: "🧾" };
-}
-function normalizeModel(m) {
-  return ALLOWED_MODELS.has(m) ? m : "gemini-3-flash-preview";
-}
-
-/* ---------- Generic Household Categorization Rules (No PII in public code) ---------- */
-const SYSTEM_PROMPT = `You are a family expense extraction assistant. Extract receipt, bank statement, or credit card bill data into strict JSON.
-
-Rules:
-1. Exclude internal transfers, credit card bill payments, investments, dividends, interest, and lottery/refund income: set total to 0, excluded: true, and briefly explain in excludeReason.
-2. For supermarket receipts (e.g., 全聯, 家樂福, Costco), split fresh food/groceries into 【食 (Food)】 and household supplies into 【衣/用品 (Shopping)】, distributing discounts proportionally.
-3. Use ONLY these exact category strings:
-   【食 (Food)】, 【住 (Housing)】, 【行 (Transport)】, 【衣/用品 (Shopping)】, 【醫療 (Health)】, 【教育 (Education)】, 【娛樂 (Entertainment)】, 【財務/稅務 (Finance)】, 【現金提領 (Cash)】.
-4. Detect Apple Pay usage when indicated and set isApplePay: true.
-
-OUTPUT — return ONLY a JSON object (no markdown, no extra text):
-{"store": "store name", "date": "YYYY-MM-DD", "paymentMethod": "payment method", "isApplePay": false, "excluded": false, "excludeReason": "", "total": 0, "items": [{"category": "【食 (Food)】", "amount": 0, "note": ""}], "notes": ""}`;
-
-const EXCLUDE_KEYWORDS = ["卡款扣繳", "基金申購", "證交款", "申購款", "收益配", "存單利息", "贖回", "發票獎金", "股息"];
-const CAT_RULES = [
-  { kws: ["管理費", "電信", "瓦斯", "台電", "水費", "市水", "房租"], cat: "【住 (Housing)】" },
-  { kws: ["學費", "補習", "書籍", "文具", "高中", "大學"], cat: "【教育 (Education)】" },
-  { kws: ["人壽", "保費", "醫院", "診所", "藥局", "掛號"], cat: "【醫療 (Health)】" },
-  { kws: ["ATM", "提款", "領現金"], cat: "【現金提領 (Cash)】" },
-  { kws: ["牌照稅", "房屋稅", "地價稅", "綜所稅", "燃料費", "稅"], cat: "【財務/稅務 (Finance)】" },
-  { kws: ["加油", "停車", "高鐵", "台鐵", "捷運", "Uber", "計程車", "悠遊卡"], cat: "【行 (Transport)】" },
-  { kws: ["早餐", "餐廳", "便當", "咖啡", "飲料", "超市", "全聯", "7-11", "全家"], cat: "【食 (Food)】" },
-];
-
-function categoryFor(text) {
-  const t = text || "";
-  for (const r of CAT_RULES) if (r.kws.some(k => t.includes(k))) return r.cat;
-  return null;
-}
-
-function applyRules(d) {
-  const out = JSON.parse(JSON.stringify(d || {}));
-  out.store = out.store || "";
-  out.paymentMethod = out.paymentMethod || "現金";
-  out.items = Array.isArray(out.items) ? out.items : [];
-
-  if (/Apple Pay/i.test(out.paymentMethod + " " + (out.notes || ""))) out.isApplePay = true;
-
-  const hay = out.store + " " + (out.notes || "") + " " + out.items.map(i => (i.note || "") + (i.category || "")).join(" ");
-  const hit = EXCLUDE_KEYWORDS.find(k => hay.includes(k));
-  if (hit) {
-    out.excluded = true;
-    out.excludeReason = "含有「" + hit + "」，不計入日常支出。";
-    out.total = 0;
-    out.items = out.items.map(i => ({ ...i, amount: 0 }));
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
-  out.items = out.items.map(i => {
-    if (!i.category || !CATEGORIES.includes(i.category)) {
-      i.category = categoryFor(out.store + " " + (i.note || "")) || "【食 (Food)】";
-    }
-    return i;
-  });
-
-  if (!out.items.length && out.total > 0) {
-    out.items = [{ category: categoryFor(out.store) || "【食 (Food)】", amount: out.total, note: "" }];
+  function fmtNum(n) {
+    return (Number(n) || 0).toLocaleString("zh-Hant-TW");
   }
-  if (out.excluded) out.total = 0;
-  else if (out.items.length) out.total = out.items.reduce((s, i) => s + (Number(i.amount) || 0), 0);
-  return out;
-}
 
-/* ---------- State & Storage (API Key Isolated & Never Rendered to DOM) ---------- */
-function loadSettings() { try { return JSON.parse(localStorage.getItem(LS_SETTINGS) || "{}"); } catch { return {}; } }
-function saveSettings(s) { localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); }
-function loadTx() { try { return JSON.parse(localStorage.getItem(LS_TX) || "[]"); } catch { return []; } }
-function saveTx(list) { localStorage.setItem(LS_TX, JSON.stringify(list)); }
+  function fmtUsd(v) {
+    var n = Number(v) || 0;
+    if (n === 0) return "$0.0000";
+    if (n < 0.01) return "$" + n.toFixed(5);
+    return "$" + n.toFixed(4);
+  }
 
-let settings = loadSettings();
-// One-time migration: drop legacy per-device secrets/IDs (now server-side).
-if (settings.apiKey || settings.googleClientId || settings.sheetId) {
-  delete settings.apiKey; delete settings.googleClientId; delete settings.sheetId;
-  saveSettings(settings);
-}
-let transactions = loadTx();
-let currentFile = null, currentFileName = "", currentMime = "", currentB64 = "";
-let currentResult = null;
-let editingTxId = null;
-let lastAddedId = null;
-let statsVisible = false;
+  function fmtTwd(usd, rate) {
+    var twd = (Number(usd) || 0) * (Number(rate) || 32.5);
+    if (twd === 0) return "NT$0";
+    if (twd < 1) return "NT$" + twd.toFixed(2);
+    return "NT$" + Math.round(twd).toLocaleString("zh-Hant-TW");
+  }
 
-function getBudgetLimit() {
-  return Math.max(1000, Number(settings.budgetLimit) || 100000);
-}
-
-/* ---------- Google Sign-In (GIS ID token) — no API key on this device ---------- */
-let idToken = "", idEmail = "";
-let gisLoaded = false;
-
-function setAuth(credential) {
-  idToken = credential || "";
-  try { idEmail = JSON.parse(atob(idToken.split(".")[1])).email || ""; }
-  catch { idEmail = ""; }
-  try { if (idToken) localStorage.setItem(LS_AUTHED, "1"); } catch {}
-  refreshAuthUiState();
-}
-
-function clearAuth() {
-  idToken = ""; idEmail = "";
-  try { localStorage.removeItem(LS_AUTHED); } catch {}
-  try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch {}
-  refreshAuthUiState();
-}
-
-function ensureGisLoaded() {
-  if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
-  if (gisLoaded) return Promise.reject(new Error("Google 登入元件載入失敗，請確認網路連線。"));
-  return new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.async = true;
-    s.onload = () => { gisLoaded = true; initGis(); resolve(); };
-    s.onerror = () => reject(new Error("無法載入 Google 登入元件。"));
-    document.head.appendChild(s);
-  });
-}
-
-function initGis() {
-  google.accounts.id.initialize({
-    client_id: GOOGLE_CLIENT_ID,
-    callback: resp => { if (resp && resp.credential) setAuth(resp.credential); },
-    auto_select: false,
-  });
-  const b1 = $("gisSettingsBtn"), b2 = $("gisLockedBtn");
-  if (b1) google.accounts.id.renderButton(b1, { theme: "outline", size: "large", text: "signin_with" });
-  if (b2) google.accounts.id.renderButton(b2, { theme: "outline", size: "large", text: "signin_with" });
-  // Returning user: try a silent credential so they don't have to tap again.
-  try { if (localStorage.getItem(LS_AUTHED) === "1") google.accounts.id.prompt(); } catch {}
-}
-
-const fmt$ = n => "NT$" + (Number(n) || 0).toLocaleString("zh-Hant-TW");
-function todayStr() {
-  const d = new Date();
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
-const monthOf = d => (d || "").slice(0, 7);
-const curMonthStr = () => todayStr().slice(0, 7);
-function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-function safeSheetCell(v) { const s = String(v ?? ""); return /^[=+\-@\t\r]/.test(s) ? ("'" + s) : s; }
-
-/* ---------- Tabs ---------- */
-function setActiveTab(tab) {
-  const isManual = tab === "manual";
-  $("tabManual").classList.toggle("active", isManual);
-  $("tabManual").setAttribute("aria-selected", String(isManual));
-  $("tabScan").classList.toggle("active", !isManual);
-  $("tabScan").setAttribute("aria-selected", String(!isManual));
-  $("panelManual").classList.toggle("hidden", !isManual);
-  $("panelScan").classList.toggle("hidden", isManual);
-}
-$("tabManual").addEventListener("click", () => setActiveTab("manual"));
-$("tabScan").addEventListener("click", () => setActiveTab("scan"));
-$("backToManualBtn").addEventListener("click", () => setActiveTab("manual"));
-
-/* ---------- Settings Modal ---------- */
-if (settings.model && !ALLOWED_MODELS.has(settings.model)) {
-  settings.model = "gemini-3-flash-preview";
-  saveSettings(settings);
-}
-$("budgetLimitInput").value = getBudgetLimit();
-$("modelSelect").value = normalizeModel(settings.model);
-$("gmailInput").value = settings.gmail || "";
-
-function refreshAuthUiState() {
-  const signedIn = Boolean(idToken);
-  $("authStatus").textContent = signedIn
-    ? ("已登入：" + idEmail + "（AI 辨識與試算表同步已啟用）")
-    : "尚未登入 — 拍照辨識與試算表同步需要先登入 Google 帳號。";
-  $("authStatus").style.color = signedIn ? "var(--brand)" : "var(--text-muted)";
-  $("adminStatusPill").textContent = signedIn ? "已登入" : "選用";
-  $("scanLocked").classList.toggle("hidden", signedIn);
-  $("scanReady").classList.toggle("hidden", !signedIn);
-  $("signOutBtn").classList.toggle("hidden", !signedIn);
-  const g1 = $("gisSettingsBtn"), g2 = $("gisLockedBtn");
-  if (g1) g1.classList.toggle("hidden", signedIn);
-  if (g2) g2.classList.toggle("hidden", signedIn);
-}
-refreshAuthUiState();
-ensureGisLoaded().catch(e => { $("authStatus").textContent = "Google 登入元件載入失敗：" + e.message; });
-
-$("openSettingsBtn").addEventListener("click", () => { refreshAuthUiState(); $("settingsModal").classList.remove("hidden"); });
-$("closeSettingsBtn").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
-$("settingsModal").addEventListener("click", e => { if (e.target === $("settingsModal")) $("settingsModal").classList.add("hidden"); });
-
-$("saveBudgetBtn").addEventListener("click", () => {
-  settings.budgetLimit = Math.max(1000, Number($("budgetLimitInput").value) || 100000);
-  saveSettings(settings);
-  renderDashboard();
-  alert("已更新本月預算上限為 " + fmt$(settings.budgetLimit));
-});
-
-$("signOutBtn").addEventListener("click", () => clearAuth());
-
-$("modelSelect").addEventListener("change", () => { settings.model = normalizeModel($("modelSelect").value); saveSettings(settings); });
-$("gmailInput").addEventListener("change", () => { settings.gmail = $("gmailInput").value.trim(); saveSettings(settings); });
-
-/* ---------- Family Proxy (Apps Script) — Google sign-in, no keys on device ---------- */
-async function proxyPost(action, extra) {
-  if (!idToken) throw new Error("請先用 Google 帳號登入。");
-  const res = await fetch(PROXY_URL, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain" },
-    body: JSON.stringify({ action, idToken, ...(extra || {}) }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.ok) throw new Error((data && data.error) || ("代理錯誤（HTTP " + res.status + "）"));
-  return data;
-}
-
-// Sync one transaction to the shared sheet via the proxy. skipMonthly keeps
-// the original behaviour for statement-overwrites: the receipt already
-// counted toward the month, so the statement only replaces the detail rows.
-async function syncTransactionToProxy(tx, skipMonthly, force) {
-  if (tx.excluded) return { ok: true, skipped: true };
-  return proxyPost("append", { tx, force: !!force, skipMonthly: !!skipMonthly });
-}
-
-async function retryUnsynced() {
-  const pending = transactions.filter(t => !t.excluded && t.synced !== true);
-  if (!pending.length) { $("retrySyncStatus").textContent = "沒有未同步的紀錄。"; return; }
-  let done = 0, dup = 0, failed = 0;
-  for (const t of pending) {
+  function fmtTime(iso) {
+    if (!iso) return "—";
     try {
-      const r = await syncTransactionToProxy(t, false, false);
-      if (r.ok || r.duplicate) { t.synced = true; if (r.ok) done++; else dup++; }
-    } catch (e) { failed++; }
-  }
-  saveTx(transactions);
-  renderAll();
-  $("retrySyncStatus").textContent = "補同步完成：成功 " + done + " 筆" + (dup ? "、試算表已有 " + dup + " 筆" : "") + (failed ? "、失敗 " + failed + " 筆（請稍後再試）" : "") + "。";
-}
-
-$("retrySyncBtn").addEventListener("click", async () => {
-  $("retrySyncStatus").textContent = "補同步中…";
-  try { await retryUnsynced(); } catch (e) { $("retrySyncStatus").textContent = "補同步失敗：" + e.message; }
-});
-
-/* ---------- Shared Save & Dedup ---------- */
-async function persistTransaction(rawTx, feedbackEl, options = {}) {
-  const tx = applyRules(rawTx);
-  let saved = false, replaced = false, msg = "";
-
-  if (options.editId) {
-    const idx = transactions.findIndex(t => t.id === options.editId);
-    if (idx >= 0) {
-      tx.id = options.editId;
-      tx.createdAt = transactions[idx].createdAt || new Date().toISOString();
-      transactions[idx] = tx;
-      saveTx(transactions);
-      msg = "✅ 已更新：" + (tx.store || catDef(tx.items[0]?.category).short) + " " + fmt$(tx.total);
-      saved = true;
-    }
-  } else {
-    tx.id = "tx_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    tx.createdAt = new Date().toISOString();
-    const dup = transactions.find(t => t.store === tx.store && t.total === tx.total && t.date === tx.date && !t.excluded && !tx.excluded);
-    if (dup && tx.sourceType === "statement") {
-      transactions = transactions.filter(t => t.id !== dup.id);
-      transactions.push(tx);
-      saveTx(transactions);
-      msg = "✅ 已存入並以帳單覆蓋重複收據（" + fmt$(tx.total) + "）";
-      saved = true;
-      replaced = true;
-      lastAddedId = tx.id;
-    } else if (dup) {
-      msg = "⚠️ 已有相同商店、金額與日期的紀錄，未重複存入。";
-    } else {
-      transactions.push(tx);
-      saveTx(transactions);
-      msg = "✅ 已記下：" + (tx.store || catDef(tx.items[0]?.category).short) + " " + fmt$(tx.total);
-      saved = true;
-      lastAddedId = tx.id;
+      var d = new Date(iso);
+      var m = String(d.getMonth() + 1).padStart(2, "0");
+      var day = String(d.getDate()).padStart(2, "0");
+      var hh = String(d.getHours()).padStart(2, "0");
+      var mm = String(d.getMinutes()).padStart(2, "0");
+      return m + "/" + day + " " + hh + ":" + mm;
+    } catch (e) {
+      return iso.slice(5, 16);
     }
   }
 
-  renderAll();
-
-  if (saved && !options.editId) {
-    try {
-      const r = await syncTransactionToProxy(tx, replaced, replaced);
-      if (r.ok) { tx.synced = true; msg += " · 已同步試算表"; }
-      else if (r.duplicate) { tx.synced = true; msg += " · 試算表已有此筆"; }
-    } catch {
-      tx.synced = false;
-      msg += " · 試算表同步失敗（可稍後按「補同步」）";
-    }
-    saveTx(transactions);
+  function barClass(pct) {
+    return "bar-fill" + (pct >= 100 ? " over" : pct >= 80 ? " warn" : "");
   }
 
-  feedbackEl.className = "banner " + (saved ? "banner-ok" : "banner-warn");
-  const canUndo = saved && !options.editId && lastAddedId;
-  feedbackEl.innerHTML = "<span>" + esc(msg) + "</span>" +
-    (canUndo ? '<button type="button" class="btn btn-outline btn-sm js-undo">復原</button>' : "");
-  feedbackEl.classList.remove("hidden");
-  const undoBtn = feedbackEl.querySelector(".js-undo");
-  if (undoBtn) {
-    undoBtn.addEventListener("click", () => {
-      transactions = transactions.filter(t => t.id !== lastAddedId);
-      saveTx(transactions);
-      lastAddedId = null;
-      feedbackEl.classList.add("hidden");
-      renderAll();
-    });
-  }
-  return { saved, tx };
-}
-
-/* ---------- 3-Second Manual Entry ---------- */
-let mnSelectedCat = CATEGORIES[0];
-let mnUserPickedCat = false;
-let mnPayMethod = "現金";
-let mnIsApplePay = false;
-
-function renderCatGrid() {
-  const grid = $("mnCatGrid");
-  grid.innerHTML = "";
-  CATEGORY_DEFS.forEach(c => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "cat-tile" + (c.key === mnSelectedCat ? " selected" : "");
-    btn.dataset.cat = c.key;
-    btn.innerHTML = '<span class="cat-emoji">' + c.icon + '</span><span class="cat-name">' + esc(c.short) + "</span>";
-    btn.addEventListener("click", () => {
-      mnSelectedCat = c.key;
-      mnUserPickedCat = true;
-      grid.querySelectorAll(".cat-tile").forEach(b => b.classList.toggle("selected", b.dataset.cat === mnSelectedCat));
-    });
-    grid.appendChild(btn);
-  });
-}
-renderCatGrid();
-
-function updateDateSummary() {
-  const v = $("mnDate").value || todayStr();
-  $("mnDateSummary").textContent = v === todayStr() ? "今天" : v.slice(5).replace("-", "/");
-}
-$("mnDate").value = todayStr();
-updateDateSummary();
-$("mnDate").addEventListener("change", updateDateSummary);
-
-$("mnStore").addEventListener("input", () => {
-  if (mnUserPickedCat || $("mnSplitCheck").checked) return;
-  const c = categoryFor($("mnStore").value);
-  if (c && c !== mnSelectedCat) {
-    mnSelectedCat = c;
-    $("mnCatGrid").querySelectorAll(".cat-tile").forEach(b => b.classList.toggle("selected", b.dataset.cat === mnSelectedCat));
-  }
-});
-
-$("mnPayRow").querySelectorAll(".pay-chip").forEach(chip => {
-  chip.addEventListener("click", () => {
-    $("mnPayRow").querySelectorAll(".pay-chip").forEach(b => b.classList.remove("selected"));
-    chip.classList.add("selected");
-    mnPayMethod = chip.dataset.pay;
-    mnIsApplePay = chip.dataset.ap === "1";
-    $("mnPayCustom").value = "";
-  });
-});
-
-function createSplitRow(container, cat, amount, onChange) {
-  const row = document.createElement("div");
-  row.className = "split-row";
-  row.innerHTML =
-    '<select class="select rv-cat" style="padding:7px 8px; font-size:0.84rem;">' +
-    CATEGORY_DEFS.map(c => '<option value="' + esc(c.key) + '"' + (c.key === cat ? " selected" : "") + ">" + c.icon + " " + esc(c.short) + "</option>").join("") +
-    "</select>" +
-    '<input type="number" inputmode="numeric" min="0" step="1" class="input rv-amt num" style="padding:7px 8px; font-size:0.86rem;" placeholder="金額" value="' + (Number(amount) || "") + '" />' +
-    '<button type="button" class="btn btn-ghost btn-sm rv-del" aria-label="移除">✕</button>';
-  row.querySelector(".rv-del").addEventListener("click", () => { row.remove(); onChange(); });
-  row.querySelector(".rv-amt").addEventListener("input", onChange);
-  container.appendChild(row);
-}
-
-function syncManualSplitTotal() {
-  if (!$("mnSplitCheck").checked || $("mnExcluded").checked) return;
-  const sum = [...document.querySelectorAll("#mnSplitItems .rv-amt")].reduce((s, el) => s + (Number(el.value) || 0), 0);
-  $("mnTotal").value = sum || "";
-}
-
-$("mnSplitCheck").addEventListener("change", () => {
-  const on = $("mnSplitCheck").checked;
-  $("mnSplitBox").classList.toggle("hidden", !on);
-  $("mnCatGrid").classList.toggle("hidden", on);
-  $("mnTotal").readOnly = on;
-  if (on && !$("mnSplitItems").children.length) {
-    createSplitRow($("mnSplitItems"), mnSelectedCat, Number($("mnTotal").value) || "", syncManualSplitTotal);
-    createSplitRow($("mnSplitItems"), "【衣/用品 (Shopping)】", "", syncManualSplitTotal);
-  }
-});
-$("mnAddSplitBtn").addEventListener("click", () => createSplitRow($("mnSplitItems"), CATEGORIES[0], "", syncManualSplitTotal));
-$("mnExcluded").addEventListener("change", () => { if ($("mnExcluded").checked) $("mnTotal").value = 0; else syncManualSplitTotal(); });
-
-function resetManualForm() {
-  editingTxId = null;
-  $("editBanner").classList.add("hidden");
-  $("mnSaveBtn").textContent = "✅ 記下來";
-  $("mnTotal").value = "";
-  $("mnTotal").readOnly = false;
-  $("mnStore").value = "";
-  $("mnDate").value = todayStr();
-  updateDateSummary();
-  $("mnPayCustom").value = "";
-  $("mnNote").value = "";
-  $("mnExcluded").checked = false;
-  $("mnSplitCheck").checked = false;
-  $("mnSplitBox").classList.add("hidden");
-  $("mnSplitItems").innerHTML = "";
-  $("mnCatGrid").classList.remove("hidden");
-  $("mnMoreDetails").open = false;
-  mnUserPickedCat = false;
-}
-
-$("cancelEditBtn").addEventListener("click", () => { resetManualForm(); $("mnFeedback").classList.add("hidden"); });
-
-function startEdit(tx) {
-  editingTxId = tx.id;
-  setActiveTab("manual");
-  $("editBanner").classList.remove("hidden");
-  $("mnSaveBtn").textContent = "💾 儲存修改";
-  $("mnFeedback").classList.add("hidden");
-  $("mnTotal").value = tx.total || 0;
-  $("mnStore").value = tx.store || "";
-  $("mnDate").value = (tx.date || todayStr()).slice(0, 10);
-  updateDateSummary();
-  $("mnNote").value = tx.notes || "";
-  $("mnExcluded").checked = Boolean(tx.excluded);
-
-  let matched = false;
-  $("mnPayRow").querySelectorAll(".pay-chip").forEach(b => {
-    const ok = b.dataset.pay === tx.paymentMethod && (b.dataset.ap === "1") === Boolean(tx.isApplePay);
-    b.classList.toggle("selected", ok);
-    if (ok) matched = true;
-  });
-  if (matched) {
-    mnPayMethod = tx.paymentMethod;
-    mnIsApplePay = Boolean(tx.isApplePay);
-    $("mnPayCustom").value = "";
-  } else {
-    $("mnPayCustom").value = tx.paymentMethod || "";
-    mnPayMethod = tx.paymentMethod || "現金";
-    mnIsApplePay = Boolean(tx.isApplePay);
-  }
-
-  if (tx.items && tx.items.length > 1) {
-    $("mnSplitCheck").checked = true;
-    $("mnSplitBox").classList.remove("hidden");
-    $("mnCatGrid").classList.add("hidden");
-    $("mnTotal").readOnly = true;
-    $("mnSplitItems").innerHTML = "";
-    tx.items.forEach(i => createSplitRow($("mnSplitItems"), i.category, i.amount, syncManualSplitTotal));
-    $("mnMoreDetails").open = true;
-  } else {
-    $("mnSplitCheck").checked = false;
-    $("mnSplitBox").classList.add("hidden");
-    $("mnCatGrid").classList.remove("hidden");
-    $("mnTotal").readOnly = false;
-    mnSelectedCat = (tx.items && tx.items[0] && tx.items[0].category) || CATEGORIES[0];
-    mnUserPickedCat = true;
-    $("mnCatGrid").querySelectorAll(".cat-tile").forEach(b => b.classList.toggle("selected", b.dataset.cat === mnSelectedCat));
-  }
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-$("mnSaveBtn").addEventListener("click", async () => {
-  const excluded = $("mnExcluded").checked;
-  let items = [];
-  let total = Number($("mnTotal").value) || 0;
-
-  if ($("mnSplitCheck").checked) {
-    items = [...document.querySelectorAll("#mnSplitItems .split-row")].map(row => ({
-      category: row.querySelector(".rv-cat").value,
-      amount: Number(row.querySelector(".rv-amt").value) || 0,
-      note: "",
-    })).filter(i => i.amount > 0);
-    total = items.reduce((s, i) => s + i.amount, 0);
-  } else {
-    items = [{ category: mnSelectedCat, amount: excluded ? 0 : total, note: "" }];
-  }
-
-  if (!excluded && total <= 0) {
-    $("mnFeedback").className = "banner banner-err";
-    $("mnFeedback").textContent = "請先輸入金額。";
-    $("mnFeedback").classList.remove("hidden");
-    $("mnTotal").focus();
-    return;
-  }
-
-  const customPay = $("mnPayCustom").value.trim();
-  const store = $("mnStore").value.trim() || catDef(items[0]?.category || mnSelectedCat).short;
-  const wasEdit = editingTxId;
-  const orig = wasEdit ? transactions.find(t => t.id === wasEdit) : null;
-
-  const { saved } = await persistTransaction({
-    store,
-    date: $("mnDate").value || todayStr(),
-    paymentMethod: customPay || mnPayMethod,
-    isApplePay: customPay ? false : mnIsApplePay,
-    excluded,
-    total: excluded ? 0 : total,
-    items,
-    notes: $("mnNote").value.trim(),
-    sourceType: orig ? orig.sourceType : "manual",
-    fileName: orig ? orig.fileName : "",
-  }, $("mnFeedback"), { editId: wasEdit });
-
-  if (saved) {
-    resetManualForm();
-    $("mnTotal").focus();
-  }
-});
-
-// Enter key in store field submits directly for speed
-$("mnStore").addEventListener("keydown", e => { if (e.key === "Enter") $("mnSaveBtn").click(); });
-
-/* ---------- Optional AI Receipt Recognition ---------- */
-const dropZone = $("dropZone"), fileInput = $("fileInput");
-dropZone.addEventListener("click", () => fileInput.click());
-dropZone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
-["dragover", "dragenter"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add("dragover"); }));
-["dragleave", "drop"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove("dragover"); }));
-dropZone.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
-fileInput.addEventListener("change", () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
-
-function showError(msg) { $("errorMsg").textContent = msg; $("errorMsg").classList.remove("hidden"); }
-function clearError() { $("errorMsg").classList.add("hidden"); $("errorMsg").textContent = ""; }
-
-async function handleFile(file) {
-  clearError();
-  if (file.size > MAX_UPLOAD_BYTES) {
-    showError("檔案超過 15 MB 上限，請縮小圖片或改用手動記帳。");
-    return;
-  }
-  currentFile = file;
-  currentFileName = file.name || "receipt";
-  currentMime = file.type || (currentFileName.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg");
-  $("fileName").textContent = "已選取：" + currentFileName;
-  $("fileName").classList.remove("hidden");
-  $("processBtn").classList.remove("hidden");
-  try {
-    const buf = await file.arrayBuffer();
-    let b64 = "";
-    const bytes = new Uint8Array(buf);
-    for (let i = 0; i < bytes.length; i += 0x8000) b64 += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    currentB64 = btoa(b64);
-  } catch (e) {
-    currentB64 = "";
-    showError("讀取檔案失敗：" + e.message);
-    return;
-  }
-  if (currentB64) $("processBtn").click();
-}
-
-function setProcess(label, pct) {
-  $("processStatus").classList.remove("hidden");
-  $("processLabel").textContent = label;
-  $("processBar").style.width = Math.max(0, Math.min(100, pct)) + "%";
-}
-function hideProcess() { $("processStatus").classList.add("hidden"); }
-
-$("processBtn").addEventListener("click", async () => {
-  if (!currentFile || !currentB64) { showError("請先選擇照片或檔案。"); return; }
-  if (!idToken) { showError("請先用 Google 帳號登入（⚙️ 設定 → Google 登入）。"); return; }
-
-  if (window.ShengkaeApiUsage) {
-    const guard = window.ShengkaeApiUsage.checkBudgetGuard();
-    if (guard.status === "over" && guard.config.blockOnCap) {
-      const ok = confirm("⚠️ 本月 API 用量已達首頁防超支上限（預估 $" + guard.estCostUsd.toFixed(4) + " USD）。確定仍要繼續辨識嗎？");
-      if (!ok) { showError("已取消辨識以避免 API 超支。可改用「✍️ 記一筆」。"); return; }
-    }
-  }
-
-  clearError();
-  $("processBtn").disabled = true;
-  setProcess("AI 辨識中…", 35);
-  const model = normalizeModel(settings.model);
-  const srcType = $("isStatementCheck").checked ? "statement" : "receipt";
-  let logged = false;
-  try {
-    const data = await proxyPost("extract", { mimeType: currentMime, data: currentB64, isStatement: srcType === "statement", model });
-    setProcess("整理結果…", 75);
-    let usageRec = null;
-    if (window.ShengkaeApiUsage) {
-      usageRec = window.ShengkaeApiUsage.logCall({
-        toolId: "family-finance",
-        toolName: "🧾 邱家記帳本",
-        provider: "Gemini API",
-        model,
-        usageMetadata: data && data.usage,
-        ok: true,
-        status: 200,
-        note: srcType === "statement" ? "信用卡帳單辨識" : "收據辨識",
-      });
-      logged = true;
-    }
-    const parsed = data.result || { store: "", date: todayStr(), paymentMethod: "現金", isApplePay: false, excluded: false, total: 0, items: [], notes: "辨識格式異常，請手動確認金額。" };
-    currentResult = applyRules(parsed);
-    currentResult.sourceType = srcType;
-    currentResult.fileName = currentFileName;
-    currentResult.usageRec = usageRec;
-    showReview(currentResult);
-    setProcess("完成！", 100);
-    setTimeout(hideProcess, 700);
-  } catch (e) {
-    if (!logged && window.ShengkaeApiUsage) {
-      window.ShengkaeApiUsage.logCall({
-        toolId: "family-finance", toolName: "🧾 邱家記帳本",
-        provider: "Gemini API", model, ok: false, status: 0, note: "辨識失敗",
-      });
-    }
-    hideProcess();
-    showError("辨識失敗：" + e.message);
-  } finally {
-    $("processBtn").disabled = false;
-  }
-});
-
-/* ---------- AI Review Form ---------- */
-function syncReviewTotal() {
-  const sum = [...document.querySelectorAll("#rvItems .rv-amt")].reduce((s, el) => s + (Number(el.value) || 0), 0);
-  if (!$("rvExcluded").checked) $("rvTotal").value = sum;
-}
-
-function showReview(d) {
-  $("reviewSec").classList.remove("hidden");
-  const u = d.usageRec;
-  const uTxt = u && u.totalTokens ? (" · " + u.totalTokens.toLocaleString() + " tokens") : "";
-  $("reviewNote").textContent = (d.fileName || "收據") + uTxt;
-  $("rvStore").value = d.store || "";
-  $("rvDate").value = (d.date || todayStr()).slice(0, 10);
-  $("rvPay").value = d.paymentMethod || "";
-  $("rvTotal").value = d.total || 0;
-  $("rvApplePay").checked = !!d.isApplePay;
-  $("rvExcluded").checked = !!d.excluded;
-  $("rvNotes").value = [d.notes, d.excludeReason].filter(Boolean).join("｜");
-  const box = $("rvItems");
-  box.innerHTML = "";
-  const list = (d.items && d.items.length) ? d.items : [{ category: CATEGORIES[0], amount: d.total || 0 }];
-  list.forEach(i => createSplitRow(box, i.category, i.amount, syncReviewTotal));
-  $("saveMsg").classList.add("hidden");
-  $("reviewSec").scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-$("addItemBtn").addEventListener("click", () => createSplitRow($("rvItems"), CATEGORIES[0], "", syncReviewTotal));
-$("rvExcluded").addEventListener("change", () => { if ($("rvExcluded").checked) $("rvTotal").value = 0; else syncReviewTotal(); });
-$("discardTxBtn").addEventListener("click", () => { $("reviewSec").classList.add("hidden"); currentResult = null; });
-
-$("saveTxBtn").addEventListener("click", async () => {
-  const items = [...document.querySelectorAll("#rvItems .split-row")].map(row => ({
-    category: row.querySelector(".rv-cat").value,
-    amount: Number(row.querySelector(".rv-amt").value) || 0,
-    note: "",
-  })).filter(i => i.amount > 0);
-  const { saved } = await persistTransaction({
-    store: $("rvStore").value.trim(),
-    date: $("rvDate").value || todayStr(),
-    paymentMethod: $("rvPay").value.trim(),
-    isApplePay: $("rvApplePay").checked,
-    excluded: $("rvExcluded").checked,
-    total: Number($("rvTotal").value) || 0,
-    items,
-    notes: $("rvNotes").value.trim(),
-    sourceType: currentResult ? currentResult.sourceType : "receipt",
-    fileName: currentResult ? currentResult.fileName : "",
-  }, $("saveMsg"));
-  if (saved) setTimeout(() => { $("reviewSec").classList.add("hidden"); currentResult = null; }, 1200);
-});
-
-/* ---------- Ledger & Budget Dashboard ---------- */
-function monthOptions() {
-  const months = [...new Set(transactions.map(t => monthOf(t.date)).filter(Boolean))].sort().reverse();
-  const cur = curMonthStr();
-  if (!months.includes(cur)) months.unshift(cur);
-  return months;
-}
-
-function updateSuggestions() {
-  const defaults = ["全聯", "家樂福", "7-11", "全家", "早餐", "午餐", "晚餐", "加油"];
-  const recent = transactions.map(t => t.store).filter(Boolean);
-  const unique = [...new Set([...recent, ...defaults])].slice(0, 20);
-  $("storeSuggestions").innerHTML = unique.map(s => '<option value="' + esc(s) + '"></option>').join("");
-}
-
-function renderAll() {
-  const fm = $("filterMonth");
-  const prev = fm.value;
-  fm.innerHTML = monthOptions().map(m => '<option value="' + esc(m) + '">' + esc(m) + "</option>").join("");
-  if ([...fm.options].some(o => o.value === prev)) fm.value = prev;
-  updateSuggestions();
-  renderLedger();
-  renderDashboard();
-}
-
-function renderLedger() {
-  const m = $("filterMonth").value;
-  const list = transactions
-    .filter(t => !m || monthOf(t.date) === m)
-    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || ""));
-
-  const el = $("ledgerList");
-  el.innerHTML = "";
-  $("ledgerEmpty").classList.toggle("hidden", list.length > 0);
-
-  list.forEach(t => {
-    const firstCat = catDef(t.items && t.items[0] && t.items[0].category);
-    const catSummary = t.items && t.items.length > 1
-      ? t.items.map(i => catDef(i.category).short + " " + fmt$(i.amount)).join(" + ")
-      : firstCat.short;
-    const dateShort = (t.date || "").slice(5).replace("-", "/");
-    const payTxt = (t.isApplePay ? "🍎 Apple Pay" : (t.paymentMethod || ""));
-    const subParts = [dateShort, catSummary, payTxt, t.notes].filter(Boolean).join(" · ");
-
-    const row = document.createElement("div");
-    row.className = "tx-row";
-    row.innerHTML =
-      '<div class="tx-icon" aria-hidden="true">' + firstCat.icon + "</div>" +
-      '<div class="tx-info">' +
-        '<div class="tx-title">' + esc(t.store || firstCat.short) + (t.excluded ? ' <span style="font-size:0.72rem; color:var(--text-muted); font-weight:500;">(不計入)</span>' : "") + "</div>" +
-        '<div class="tx-sub">' + esc(subParts) + "</div>" +
-      "</div>" +
-      '<div class="tx-right">' +
-        '<div class="tx-amt num' + (t.excluded ? " excluded" : "") + '">' + fmt$(t.total) + "</div>" +
-        '<div class="tx-ops">' +
-          '<button type="button" class="tx-op edit-btn" data-id="' + esc(t.id) + '">編輯</button>' +
-          '<button type="button" class="tx-op del del-btn" data-id="' + esc(t.id) + '">刪除</button>' +
-        "</div>" +
-      "</div>";
-    el.appendChild(row);
-  });
-
-  el.querySelectorAll(".edit-btn").forEach(b => b.addEventListener("click", () => {
-    const tx = transactions.find(t => t.id === b.dataset.id);
-    if (tx) startEdit(tx);
-  }));
-  el.querySelectorAll(".del-btn").forEach(b => b.addEventListener("click", () => {
-    const tx = transactions.find(t => t.id === b.dataset.id);
-    if (!confirm("刪除「" + ((tx && tx.store) || "這筆紀錄") + "」嗎？")) return;
-    transactions = transactions.filter(t => t.id !== b.dataset.id);
-    saveTx(transactions);
-    if (editingTxId === b.dataset.id) resetManualForm();
-    renderAll();
-  }));
-
-  // Optional Category Stats
-  const byCat = {};
-  let sum = 0;
-  list.filter(t => !t.excluded).forEach(t => (t.items || []).forEach(i => {
-    const a = Number(i.amount) || 0;
-    if (a > 0) { byCat[i.category] = (byCat[i.category] || 0) + a; sum += a; }
-  }));
-  const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-  const bd = $("catBreakdown");
-  if (!statsVisible || !entries.length) {
-    bd.classList.add("hidden");
-  } else {
-    bd.classList.remove("hidden");
-    bd.innerHTML = entries.map(([c, v]) => {
-      const def = catDef(c);
-      const pct = sum > 0 ? Math.round((v / sum) * 100) : 0;
-      return '<div class="cat-bar-row">' +
-        '<div class="cat-bar-head"><span>' + def.icon + " " + esc(def.short) + '</span><span class="num"><strong>' + fmt$(v) + "</strong> (" + pct + "%)</span></div>" +
-        '<div class="track" style="height:6px; margin:0;"><div class="fill" style="width:' + pct + '%; background:var(--accent);"></div></div>' +
-      "</div>";
+  function populateMonths() {
+    var sel = $("monthSelect");
+    var prev = sel.value;
+    var months = API.getAvailableMonths();
+    sel.innerHTML = months.map(function (m) {
+      return '<option value="' + esc(m) + '">' + esc(m) + "</option>";
     }).join("");
+    if (prev && months.indexOf(prev) !== -1) sel.value = prev;
   }
-}
 
-function renderDashboard() {
-  const cur = curMonthStr();
-  const limit = getBudgetLimit();
-  const monthTx = transactions.filter(t => monthOf(t.date) === cur && !t.excluded);
-  const total = monthTx.reduce((s, t) => s + (Number(t.total) || 0), 0);
-  const rem = limit - total;
-  const pct = Math.max(0, Math.min(100, (total / limit) * 100));
+  function render() {
+    populateMonths();
+    var month = $("monthSelect").value || API.currentMonthStr();
+    var sum = API.getMonthSummary(month);
+    var cfg = sum.config;
+    var guard = API.checkBudgetGuard(month);
 
-  const [y, mo] = cur.split("-");
-  $("budgetMonthLabel").textContent = y + " 年 " + Number(mo) + " 月預算";
-  $("budgetRemaining").textContent = rem < 0 ? ("超支 " + fmt$(-rem)) : ("剩餘 " + fmt$(rem));
-  $("budgetRemaining").className = "budget-rem num " + (rem < 0 ? "over" : pct >= 80 ? "warn" : "ok");
-  $("budgetBar").style.width = pct + "%";
-  $("budgetBar").className = "fill" + (pct >= 100 ? " over" : pct >= 80 ? " warn" : "");
-  $("budgetSpent").textContent = "已花 " + fmt$(total) + " / " + fmt$(limit) + "（" + pct.toFixed(0) + "%）";
-  $("budgetCount").textContent = monthTx.length + " 筆";
-}
+    // Populate settings inputs
+    $("capUsdInput").value = cfg.monthlyUsdCap;
+    $("capTokenInput").value = cfg.monthlyTokenCap;
+    $("rateTwdInput").value = cfg.usdToTwd;
+    $("blockOnCapInput").checked = Boolean(cfg.blockOnCap);
 
-$("filterMonth").addEventListener("change", renderLedger);
-$("toggleStatsBtn").addEventListener("click", () => { statsVisible = !statsVisible; renderLedger(); });
+    // Status pill
+    var badge = $("guardBadge");
+    if (guard.status === "over") {
+      badge.className = "pill pill-over";
+      badge.textContent = "● 已達預算上限（請注意超支）";
+    } else if (guard.status === "warn") {
+      badge.className = "pill pill-warn";
+      badge.textContent = "● 接近上限（≥80%）";
+    } else {
+      badge.className = "pill pill-ok";
+      badge.textContent = "● 正常（預算安全範圍內）";
+    }
 
-/* ---------- Reports, CSV & Clear (safely inside Settings) ---------- */
-let lastReportHtml = "", lastReportText = "";
-$("reportBtn").addEventListener("click", () => {
-  const cur = curMonthStr();
-  const limit = getBudgetLimit();
-  const monthTx = transactions.filter(t => monthOf(t.date) === cur && !t.excluded);
-  const total = monthTx.reduce((s, t) => s + (Number(t.total) || 0), 0);
-  const rem = limit - total;
-  const byCat = {};
-  monthTx.forEach(t => (t.items || []).forEach(i => { byCat[i.category] = (byCat[i.category] || 0) + (Number(i.amount) || 0); }));
-  const rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-  const htmlList = rows.length ? rows.map(([c, v]) => "<li>" + esc(catDef(c).short) + "：" + fmt$(v) + "</li>").join("") : "<li>（尚無支出）</li>";
-  const textList = rows.length ? rows.map(([c, v]) => " - " + catDef(c).short + "：" + fmt$(v)).join("\n") : " （尚無支出）";
+    // KPIs
+    var outAndThink = sum.outputTokens + sum.thinkingTokens;
+    $("kpiCost").textContent = fmtUsd(sum.estCostUsd);
+    $("kpiCostSub").textContent = "≈ " + fmtTwd(sum.estCostUsd, cfg.usdToTwd) + " / 上限 $" + cfg.monthlyUsdCap.toFixed(2) + " USD（" + Math.min(999, Math.round(guard.pctUsd)) + "%）";
+    $("costBar").style.width = Math.min(100, guard.pctUsd) + "%";
+    $("costBar").className = barClass(guard.pctUsd);
 
-  lastReportHtml =
-    "<strong>🎯 " + cur + " 家庭預算報告</strong>" +
-    "<ul><li>本月累積支出：" + fmt$(total) + "（共 " + monthTx.length + " 筆）</li>" +
-    "<li>預算上限：" + fmt$(limit) + "</li>" +
-    "<li>剩餘額度：" + fmt$(rem) + "</li></ul>" +
-    "<strong>分類統計：</strong><ul>" + htmlList + "</ul>";
-  lastReportText =
-    "🎯 " + cur + " 家庭預算報告\n本月累積支出：" + fmt$(total) + "（共 " + monthTx.length + " 筆）" +
-    "\n預算上限：" + fmt$(limit) + "\n剩餘額度：" + fmt$(rem) + "\n\n分類統計：\n" + textList;
+    $("kpiTokens").textContent = fmtNum(sum.totalTokens);
+    $("kpiTokensSub").textContent = "輸入 " + fmtNum(sum.inputTokens) + " · 輸出/思考 " + fmtNum(outAndThink) + " / 上限 " + fmtNum(cfg.monthlyTokenCap);
+    $("tokenBar").style.width = Math.min(100, guard.pctTokens) + "%";
+    $("tokenBar").className = barClass(guard.pctTokens);
 
-  $("reportPreview").innerHTML = lastReportHtml;
-  $("reportPreview").classList.remove("hidden");
-  $("reportActions").classList.remove("hidden");
-});
+    $("kpiCalls").textContent = fmtNum(sum.calls) + " 次";
+    $("kpiCallsSub").textContent = "成功 " + fmtNum(sum.okCalls) + " · 失敗 " + fmtNum(sum.errCalls);
 
-$("copyHtmlBtn").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(lastReportHtml);
-    $("copyMsg").classList.remove("hidden");
-    setTimeout(() => $("copyMsg").classList.add("hidden"), 2000);
-  } catch (e) { alert("複製失敗：" + e.message); }
-});
+    var paidCount = API.TOOL_REGISTRY.filter(function (t) { return t.usesPaidApi; }).length;
+    var localCount = API.TOOL_REGISTRY.length - paidCount;
+    $("monthSummaryNote").textContent = "· " + paidCount + " 項計費 API / " + localCount + " 項本機 $0（" + month + "）";
 
-$("gmailBtn").addEventListener("click", () => {
-  const to = settings.gmail || "";
-  const url = "https://mail.google.com/mail/?view=cm&fs=1" + (to ? "&to=" + encodeURIComponent(to) : "") +
-    "&su=" + encodeURIComponent("🧾 邱家記帳本：本月預算報告") + "&body=" + encodeURIComponent(lastReportText);
-  window.open(url, "_blank", "noopener,noreferrer");
-});
+    // Per-tool status table
+    var toolRows = API.TOOL_REGISTRY.map(function (tool) {
+      var stats = sum.byTool[tool.id] || { calls: 0, geminiCalls: 0, sheetsCalls: 0, errCalls: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0, totalTokens: 0, estCostUsd: 0 };
+      var statusHtml = "";
+      if (tool.usesPaidApi) {
+        statusHtml = '<span class="pill pill-api">選用 Gemini API</span>' +
+          '<span class="subtext">' + esc(tool.apiSummary) + "</span>";
+      } else {
+        statusHtml = '<span class="pill pill-neutral">本機執行</span><span class="subtext">' + esc(tool.apiSummary) + "</span>";
+      }
 
-$("exportBtn").addEventListener("click", () => {
-  const rows = [["日期", "商店", "來源", "支付方式", "ApplePay", "類別", "金額", "不計入支出", "備註"]];
-  transactions.forEach(t => (t.items || []).forEach(i => rows.push([
-    safeSheetCell(t.date), safeSheetCell(t.store),
-    t.sourceType === "statement" ? "信用卡帳單" : t.sourceType === "manual" ? "手動輸入" : "收據",
-    safeSheetCell(t.paymentMethod), t.isApplePay ? "是" : "否", safeSheetCell(i.category), Number(i.amount) || 0,
-    t.excluded ? "是" : "否", safeSheetCell([i.note || "", t.notes || ""].filter(Boolean).join("｜")),
-  ])));
-  const csv = "\uFEFF" + rows.map(r => r.map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "family-finance.csv";
-  document.body.appendChild(a); a.click(); a.remove();
-});
+      var callsLabel = tool.usesPaidApi
+        ? (fmtNum(stats.calls) + " 次" + (stats.sheetsCalls ? '<span class="subtext">Gemini ' + fmtNum(stats.geminiCalls) + " · Sheets " + fmtNum(stats.sheetsCalls) + "</span>" : ""))
+        : "—";
+      var ioLabel = tool.usesPaidApi
+        ? (fmtNum(stats.inputTokens) + " / " + fmtNum(stats.outputTokens + stats.thinkingTokens))
+        : "—";
+      var totalLabel = tool.usesPaidApi ? fmtNum(stats.totalTokens) : "0";
+      var costLabel = tool.usesPaidApi
+        ? (fmtUsd(stats.estCostUsd) + '<span class="subtext">≈ ' + fmtTwd(stats.estCostUsd, cfg.usdToTwd) + "</span>")
+        : '<span style="color:var(--success);">$0</span>';
 
-$("clearAllBtn").addEventListener("click", () => {
-  if (!transactions.length) return;
-  if (!confirm("確定要清空全部 " + transactions.length + " 筆記帳嗎？此動作無法復原。")) return;
-  transactions = [];
-  saveTx(transactions);
-  resetManualForm();
-  renderAll();
-});
+      return "<tr>" +
+        '<td><a class="tool-cell-link" href="' + esc(tool.href) + '">' + esc(tool.name) + "</a></td>" +
+        "<td>" + statusHtml + "</td>" +
+        '<td class="text-right num">' + callsLabel + "</td>" +
+        '<td class="text-right num">' + ioLabel + "</td>" +
+        '<td class="text-right num"><strong>' + totalLabel + "</strong></td>" +
+        '<td class="text-right num">' + costLabel + "</td>" +
+      "</tr>";
+    }).join("");
+    $("toolUsageBody").innerHTML = toolRows;
 
-renderAll();
+    // Model breakdown chips
+    var modelKeys = Object.keys(sum.byModel);
+    if (modelKeys.length) {
+      $("modelBreakdownWrap").classList.remove("hidden");
+      $("modelChips").innerHTML = modelKeys.map(function (mk) {
+        var m = sum.byModel[mk];
+        var r = API.getRate(mk);
+        return '<div class="model-chip num">' +
+          '<strong class="mono">' + esc(mk) + "</strong> · " +
+          fmtNum(m.calls) + " 次 · " + fmtNum(m.totalTokens) + " tokens · " +
+          "<strong>" + fmtUsd(m.estCostUsd) + "</strong>" +
+          '<span class="subtext">參考費率：輸入 $' + r.input.toFixed(2) + " / 輸出 $" + r.output.toFixed(2) + "（每 1M tokens" + (r.freeTier ? " · 支援免費階級" : "") + "）</span>" +
+        "</div>";
+      }).join("");
+    } else {
+      $("modelBreakdownWrap").classList.add("hidden");
+      $("modelChips").innerHTML = "";
+    }
+
+    // Recent traffic log
+    var logs = sum.logs || [];
+    var limit = showAllLogs ? logs.length : 15;
+    var visibleLogs = logs.slice(0, limit);
+    if (!visibleLogs.length) {
+      $("recentLogBody").innerHTML = '<tr><td colspan="8" class="empty-cell">本月尚無 API 呼叫紀錄。在「邱家財務管家」拍照辨識收據或同步試算表後，流量與 Token 明細會自動顯示於此。</td></tr>';
+    } else {
+      $("recentLogBody").innerHTML = visibleLogs.map(function (l) {
+        var outStr = fmtNum(l.outputTokens) + (l.thinkingTokens > 0 ? (" (+" + fmtNum(l.thinkingTokens) + ")") : "");
+        var statusPill = l.ok
+          ? '<span class="pill pill-ok">OK</span>'
+          : '<span class="pill pill-over">ERR' + (l.status ? " " + esc(l.status) : "") + "</span>";
+        return "<tr>" +
+          '<td class="num" style="white-space:nowrap;">' + esc(fmtTime(l.ts)) + "</td>" +
+          "<td>" + esc(l.toolName) + (l.note ? '<span class="subtext">' + esc(l.note) + "</span>" : "") + "</td>" +
+          '<td><span class="mono">' + esc(l.model || l.provider) + '</span><span class="subtext">' + esc(l.provider) + "</span></td>" +
+          '<td class="text-right num">' + fmtNum(l.inputTokens) + "</td>" +
+          '<td class="text-right num">' + outStr + "</td>" +
+          '<td class="text-right num"><strong>' + fmtNum(l.totalTokens) + "</strong></td>" +
+          '<td class="text-right num">' + (l.provider === "Gemini API" ? fmtUsd(l.estCostUsd) : "$0") + "</td>" +
+          "<td>" + statusPill + "</td>" +
+        "</tr>";
+      }).join("");
+    }
+
+    if (logs.length > 15 && !showAllLogs) {
+      $("showMoreWrap").classList.remove("hidden");
+      $("showMoreBtn").textContent = "顯示本月全部 " + logs.length + " 筆紀錄";
+    } else {
+      $("showMoreWrap").classList.add("hidden");
+    }
+  }
+
+  $("monthSelect").addEventListener("change", function () { showAllLogs = false; render(); });
+  $("toggleCapBtn").addEventListener("click", function () { $("capDrawer").classList.toggle("hidden"); });
+  $("saveCapBtn").addEventListener("click", function () {
+    API.saveConfig({
+      monthlyUsdCap: $("capUsdInput").value,
+      monthlyTokenCap: $("capTokenInput").value,
+      usdToTwd: $("rateTwdInput").value,
+      blockOnCap: $("blockOnCapInput").checked
+    });
+    render();
+    $("capSavedMsg").classList.remove("hidden");
+    setTimeout(function () { $("capSavedMsg").classList.add("hidden"); }, 2000);
+  });
+  $("showMoreBtn").addEventListener("click", function () { showAllLogs = true; render(); });
+
+  $("exportUsageBtn").addEventListener("click", function () {
+    var m = $("monthSelect").value || API.currentMonthStr();
+    var csv = API.exportCsv(m);
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "api-usage-" + m + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  $("clearUsageBtn").addEventListener("click", function () {
+    if (!confirm("確定要清除此瀏覽器的所有 API 流量紀錄嗎？（不影響防超支上限設定與帳本資料）")) return;
+    API.clearLogs();
+    showAllLogs = false;
+    render();
+  });
+
+  // Live update when another tab on shengkae.github.io makes an API call
+  window.addEventListener("storage", function (e) {
+    if (e.key === "shengkae-api-usage-v1") render();
+  });
+
+  render();
+})();
 </script>
 </body>
 </html>
