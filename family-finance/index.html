@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com https://sheets.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self';" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self';" />
 <title>邱家記帳本 — 家庭記帳</title>
 <script>
 // 自動更新：檢查是否有新版本，有的話重新載入最新版（網址保持不變）
@@ -764,10 +764,10 @@ footer {
     <div id="panelScan" class="hidden">
       <div id="scanLocked" class="scan-locked hidden">
         <div style="font-size:2rem; margin-bottom:6px;">📷</div>
-        <p><strong>拍照自動辨識</strong>為選用進階功能。<br />不用設定任何金鑰，直接切回「✍️ 記一筆」就能立即記帳！</p>
+        <p><strong>拍照自動辨識</strong>需要先用 Google 帳號登入（家人帳號即可，不用貼任何金鑰）。<br />不想登入的話，直接切回「✍️ 記一筆」就能立即記帳！</p>
         <div class="btn-row" style="justify-content:center;">
+          <div id="gisLockedBtn"></div>
           <button id="backToManualBtn" type="button" class="btn btn-outline btn-sm">回到手動記帳</button>
-          <button id="openAiSetupBtn" type="button" class="btn btn-ghost btn-sm">管理者啟用 AI</button>
         </div>
       </div>
 
@@ -911,18 +911,13 @@ footer {
       </summary>
       <div class="more-body">
         <div class="sec-block">
-          <div class="field-label">Gemini AI 拍照辨識（僅在本機暫存，絕不顯示於網頁）</div>
-          <p id="keyStatus" class="hint" style="margin-top:0; margin-bottom:8px; font-weight:600;"></p>
+          <div class="field-label">👤 Google 登入（AI 辨識與試算表同步）</div>
+          <p id="authStatus" class="hint" style="margin-top:0; margin-bottom:8px; font-weight:600;">尚未登入 — 拍照辨識與試算表同步需要先登入 Google 帳號。</p>
           <div class="btn-row">
-            <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="貼上新金鑰（留空則不變更）" class="input" style="flex:1; min-width:150px;" />
-            <button id="saveKeyBtn" type="button" class="btn btn-outline btn-sm">套用</button>
-            <button id="clearKeyBtn" type="button" class="btn btn-danger btn-sm">清除金鑰</button>
+            <div id="gisSettingsBtn"></div>
+            <button id="signOutBtn" type="button" class="btn btn-ghost btn-sm hidden">登出</button>
           </div>
-          <label style="font-size:0.78rem; color:var(--text-secondary); display:flex; align-items:center; gap:6px; margin-top:8px; cursor:pointer;">
-            <input id="rememberKeyCheck" type="checkbox" />
-            <span>在此個人裝置記住金鑰（未勾選時，關閉網頁即自動清除，最安全）</span>
-          </label>
-          <p class="hint">安全建議：請於 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> 為金鑰設定網域限制（<code>https://shengkae.github.io/*</code>）與月預算上限。</p>
+          <p class="hint">只認邱家家人的 Google 帳號。AI 金鑰由家庭代理保管，不會出現在這個網頁或你的手機上。</p>
 
           <div class="grid-2" style="margin-top:10px;">
             <div>
@@ -943,16 +938,12 @@ footer {
         </div>
 
         <div class="sec-block">
-          <div class="field-label">📊 Google 試算表同步（選填）</div>
-          <div class="field">
-            <input id="clientIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="Google OAuth Client ID（選填）" class="input" />
-          </div>
+          <div class="field-label">📊 Google 試算表同步</div>
+          <p id="sheetStatus" class="hint">登入後，記帳時會透過家庭代理自動同步到共用試算表。</p>
           <div class="btn-row">
-            <input id="sheetIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="Google 試算表 ID" class="input" style="flex:1; min-width:140px;" />
-            <button id="connectSheetBtn" type="button" class="btn btn-outline btn-sm">連接</button>
-            <button id="disconnectSheetBtn" type="button" class="btn btn-ghost btn-sm">斷開</button>
+            <button id="retrySyncBtn" type="button" class="btn btn-outline btn-sm">補同步未同步紀錄</button>
           </div>
-          <p id="sheetStatus" class="hint">尚未連接試算表 — 記帳僅存在本機瀏覽器。</p>
+          <p id="retrySyncStatus" class="hint"></p>
         </div>
       </div>
     </details>
@@ -967,7 +958,12 @@ footer {
 const $ = id => document.getElementById(id);
 const LS_SETTINGS = "chiu-finance-v1";
 const LS_TX = "chiu-finance-tx-v1";
-const SS_KEY = "chiu-finance-ephemeral-key";
+const LS_AUTHED = "chiu-finance-authed";
+// Family proxy (Apps Script web app). The Gemini key lives in the proxy's
+// Script Properties — never in this page. The OAuth Client ID and sheet ID
+// below are public identifiers, not secrets.
+const PROXY_URL = "https://script.google.com/macros/s/AKfycbyciHTpkawDzr0ou_WbRxSSOoCyRvnkTV-DPh8dNnXDsZVxwNvBEMup90tfkTmPESSP/exec";
+const GOOGLE_CLIENT_ID = "1051861441495-cnq59gsrivhbrveh9g451246jrr7sf8h.apps.googleusercontent.com";
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB guard
 
 const CATEGORY_DEFS = [
@@ -1066,6 +1062,11 @@ function loadTx() { try { return JSON.parse(localStorage.getItem(LS_TX) || "[]")
 function saveTx(list) { localStorage.setItem(LS_TX, JSON.stringify(list)); }
 
 let settings = loadSettings();
+// One-time migration: drop legacy per-device secrets/IDs (now server-side).
+if (settings.apiKey || settings.googleClientId || settings.sheetId) {
+  delete settings.apiKey; delete settings.googleClientId; delete settings.sheetId;
+  saveSettings(settings);
+}
 let transactions = loadTx();
 let currentFile = null, currentFileName = "", currentMime = "", currentB64 = "";
 let currentResult = null;
@@ -1077,31 +1078,49 @@ function getBudgetLimit() {
   return Math.max(1000, Number(settings.budgetLimit) || 100000);
 }
 
-// Active API key: checks sessionStorage first, then optional persisted key (never rendered to DOM)
-function getActiveApiKey() {
-  try {
-    const sk = sessionStorage.getItem(SS_KEY);
-    if (sk) return sk;
-  } catch {}
-  return settings.apiKey || "";
+/* ---------- Google Sign-In (GIS ID token) — no API key on this device ---------- */
+let idToken = "", idEmail = "";
+let gisLoaded = false;
+
+function setAuth(credential) {
+  idToken = credential || "";
+  try { idEmail = JSON.parse(atob(idToken.split(".")[1])).email || ""; }
+  catch { idEmail = ""; }
+  try { if (idToken) localStorage.setItem(LS_AUTHED, "1"); } catch {}
+  refreshAuthUiState();
 }
 
-function setApiKey(key, persist) {
-  const clean = (key || "").trim();
-  try { sessionStorage.removeItem(SS_KEY); } catch {}
-  if (!clean) {
-    delete settings.apiKey;
-    saveSettings(settings);
-    return;
-  }
-  if (persist) {
-    settings.apiKey = clean;
-    saveSettings(settings);
-  } else {
-    delete settings.apiKey;
-    saveSettings(settings);
-    try { sessionStorage.setItem(SS_KEY, clean); } catch {}
-  }
+function clearAuth() {
+  idToken = ""; idEmail = "";
+  try { localStorage.removeItem(LS_AUTHED); } catch {}
+  try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch {}
+  refreshAuthUiState();
+}
+
+function ensureGisLoaded() {
+  if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
+  if (gisLoaded) return Promise.reject(new Error("Google 登入元件載入失敗，請確認網路連線。"));
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = () => { gisLoaded = true; initGis(); resolve(); };
+    s.onerror = () => reject(new Error("無法載入 Google 登入元件。"));
+    document.head.appendChild(s);
+  });
+}
+
+function initGis() {
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: resp => { if (resp && resp.credential) setAuth(resp.credential); },
+    auto_select: false,
+  });
+  const b1 = $("gisSettingsBtn"), b2 = $("gisLockedBtn");
+  if (b1) google.accounts.id.renderButton(b1, { theme: "outline", size: "large", text: "signin_with" });
+  if (b2) google.accounts.id.renderButton(b2, { theme: "outline", size: "large", text: "signin_with" });
+  // Returning user: try a silent credential so they don't have to tap again.
+  try { if (localStorage.getItem(LS_AUTHED) === "1") google.accounts.id.prompt(); } catch {}
 }
 
 const fmt$ = n => "NT$" + (Number(n) || 0).toLocaleString("zh-Hant-TW");
@@ -1127,10 +1146,6 @@ function setActiveTab(tab) {
 $("tabManual").addEventListener("click", () => setActiveTab("manual"));
 $("tabScan").addEventListener("click", () => setActiveTab("scan"));
 $("backToManualBtn").addEventListener("click", () => setActiveTab("manual"));
-$("openAiSetupBtn").addEventListener("click", () => {
-  $("adminDetails").open = true;
-  $("settingsModal").classList.remove("hidden");
-});
 
 /* ---------- Settings Modal ---------- */
 if (settings.model && !ALLOWED_MODELS.has(settings.model)) {
@@ -1140,26 +1155,25 @@ if (settings.model && !ALLOWED_MODELS.has(settings.model)) {
 $("budgetLimitInput").value = getBudgetLimit();
 $("modelSelect").value = normalizeModel(settings.model);
 $("gmailInput").value = settings.gmail || "";
-$("clientIdInput").value = settings.googleClientId || "";
-$("sheetIdInput").value = settings.sheetId || "";
-$("rememberKeyCheck").checked = Boolean(settings.apiKey);
 
-function refreshAiUiState() {
-  const hasKey = Boolean(getActiveApiKey());
-  const persisted = Boolean(settings.apiKey);
-  $("keyStatus").textContent = hasKey
-    ? (persisted ? "狀態：已啟用（記於本機裝置）" : "狀態：已啟用（僅本次瀏覽有效，關閉網頁自動清除）")
-    : "狀態：未設定（僅拍照辨識需要，手動記帳隨時可用）";
-  $("keyStatus").style.color = hasKey ? "var(--brand)" : "var(--text-muted)";
-  $("adminStatusPill").textContent = hasKey ? "已啟用 AI" : "選用";
-  $("scanLocked").classList.toggle("hidden", hasKey);
-  $("scanReady").classList.toggle("hidden", !hasKey);
-  // Always keep API key input blank so secret is never exposed in DOM
-  $("apiKeyInput").value = "";
+function refreshAuthUiState() {
+  const signedIn = Boolean(idToken);
+  $("authStatus").textContent = signedIn
+    ? ("已登入：" + idEmail + "（AI 辨識與試算表同步已啟用）")
+    : "尚未登入 — 拍照辨識與試算表同步需要先登入 Google 帳號。";
+  $("authStatus").style.color = signedIn ? "var(--brand)" : "var(--text-muted)";
+  $("adminStatusPill").textContent = signedIn ? "已登入" : "選用";
+  $("scanLocked").classList.toggle("hidden", signedIn);
+  $("scanReady").classList.toggle("hidden", !signedIn);
+  $("signOutBtn").classList.toggle("hidden", !signedIn);
+  const g1 = $("gisSettingsBtn"), g2 = $("gisLockedBtn");
+  if (g1) g1.classList.toggle("hidden", signedIn);
+  if (g2) g2.classList.toggle("hidden", signedIn);
 }
-refreshAiUiState();
+refreshAuthUiState();
+ensureGisLoaded().catch(e => { $("authStatus").textContent = "Google 登入元件載入失敗：" + e.message; });
 
-$("openSettingsBtn").addEventListener("click", () => { refreshAiUiState(); $("settingsModal").classList.remove("hidden"); });
+$("openSettingsBtn").addEventListener("click", () => { refreshAuthUiState(); $("settingsModal").classList.remove("hidden"); });
 $("closeSettingsBtn").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
 $("settingsModal").addEventListener("click", e => { if (e.target === $("settingsModal")) $("settingsModal").classList.add("hidden"); });
 
@@ -1170,186 +1184,51 @@ $("saveBudgetBtn").addEventListener("click", () => {
   alert("已更新本月預算上限為 " + fmt$(settings.budgetLimit));
 });
 
-$("saveKeyBtn").addEventListener("click", () => {
-  const entered = $("apiKeyInput").value.trim();
-  const persist = $("rememberKeyCheck").checked;
-  if (entered) {
-    setApiKey(entered, persist);
-  } else if (getActiveApiKey()) {
-    // Allow switching between session-only and remembered without retyping
-    setApiKey(getActiveApiKey(), persist);
-  }
-  settings.model = normalizeModel($("modelSelect").value);
-  settings.gmail = $("gmailInput").value.trim();
-  saveSettings(settings);
-  refreshAiUiState();
-});
-
-$("clearKeyBtn").addEventListener("click", () => {
-  setApiKey("", false);
-  $("rememberKeyCheck").checked = false;
-  refreshAiUiState();
-});
+$("signOutBtn").addEventListener("click", () => clearAuth());
 
 $("modelSelect").addEventListener("change", () => { settings.model = normalizeModel($("modelSelect").value); saveSettings(settings); });
 $("gmailInput").addEventListener("change", () => { settings.gmail = $("gmailInput").value.trim(); saveSettings(settings); });
-$("clientIdInput").addEventListener("change", () => { settings.googleClientId = $("clientIdInput").value.trim(); saveSettings(settings); });
-$("sheetIdInput").addEventListener("change", () => { settings.sheetId = $("sheetIdInput").value.trim(); saveSettings(settings); });
 
-/* ---------- Lazy-Loaded Google Sheets Sync (Zero 3rd-party JS until used) ---------- */
-const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
-const CAT_TO_COL = {
-  "【食 (Food)】": 2, "【住 (Housing)】": 3, "【行 (Transport)】": 4,
-  "【衣/用品 (Shopping)】": 5, "【醫療 (Health)】": 6, "【教育 (Education)】": 7,
-  "【娛樂 (Entertainment)】": 8, "【財務/其他 (Finance)】": 9, "【財務/稅務 (Finance)】": 9,
-  "【現金提領 (Cash)】": 10, "【其他 (Other)】": 9,
-};
-let sheetToken = null;
-let tokenClient = null;
-let gsiLoaded = false;
-
-function ensureGsiLoaded() {
-  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
-  if (gsiLoaded) return Promise.reject(new Error("Google 登入元件載入失敗，請確認網路連線。"));
-  return new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.async = true;
-    s.onload = () => { gsiLoaded = true; resolve(); };
-    s.onerror = () => reject(new Error("無法載入 Google 授權元件。"));
-    document.head.appendChild(s);
+/* ---------- Family Proxy (Apps Script) — Google sign-in, no keys on device ---------- */
+async function proxyPost(action, extra) {
+  if (!idToken) throw new Error("請先用 Google 帳號登入。");
+  const res = await fetch(PROXY_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ action, idToken, ...(extra || {}) }),
   });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) throw new Error((data && data.error) || ("代理錯誤（HTTP " + res.status + "）"));
+  return data;
 }
 
-function refreshSheetStatus(msg, ok) {
-  $("sheetStatus").textContent = msg;
-  $("sheetStatus").style.color = ok ? "var(--brand)" : "var(--text-muted)";
+// Sync one transaction to the shared sheet via the proxy. skipMonthly keeps
+// the original behaviour for statement-overwrites: the receipt already
+// counted toward the month, so the statement only replaces the detail rows.
+async function syncTransactionToProxy(tx, skipMonthly, force) {
+  if (tx.excluded) return { ok: true, skipped: true };
+  return proxyPost("append", { tx, force: !!force, skipMonthly: !!skipMonthly });
 }
 
-function sheetsApi(path, method, body) {
-  return fetch("https://sheets.googleapis.com/v4/spreadsheets/" + path, {
-    method: method || "GET",
-    headers: { "Authorization": "Bearer " + sheetToken, "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  }).then(async r => {
-    if (window.ShengkaeApiUsage) {
-      window.ShengkaeApiUsage.logCall({
-        toolId: "family-finance",
-        toolName: "🧾 邱家記帳本",
-        provider: "Google Sheets API",
-        model: method || "GET",
-        ok: r.ok,
-        status: r.status,
-        note: "試算表同步",
-      });
-    }
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((d.error && d.error.message) || ("Sheets API 錯誤（HTTP " + r.status + "）"));
-    return d;
-  });
-}
-const sheetsGet = (sid, range) => sheetsApi(encodeURIComponent(sid) + "/values/" + encodeURIComponent(range), "GET");
-const sheetsAppend = (sid, range, values) => sheetsApi(encodeURIComponent(sid) + "/values/" + encodeURIComponent(range) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", "POST", { range, majorDimension: "ROWS", values });
-const sheetsUpdate = (sid, range, values) => sheetsApi(encodeURIComponent(sid) + "/values/" + encodeURIComponent(range) + "?valueInputOption=USER_ENTERED", "PUT", { range, majorDimension: "ROWS", values });
-const sheetsInsertRow = (sid, sheetId, rowIndex0) => sheetsApi(encodeURIComponent(sid) + ":batchUpdate", "POST", { requests: [{ insertDimension: { range: { sheetId, dimension: "ROWS", startIndex: rowIndex0, endIndex: rowIndex0 + 1 }, inheritFromBefore: true } }] });
-
-async function getSheetTabId(sid, title) {
-  const meta = await sheetsApi(encodeURIComponent(sid) + "?fields=sheets.properties(sheetId,title)", "GET");
-  const found = (meta.sheets || []).find(s => s.properties && s.properties.title === title);
-  if (!found) throw new Error("找不到試算表分頁「" + title + "」。");
-  return found.properties.sheetId;
-}
-
-async function requestSheetToken(promptMode) {
-  const cid = (settings.googleClientId || "").trim();
-  if (!cid) throw new Error("請先填入 Google OAuth Client ID。");
-  await ensureGsiLoaded();
-  return new Promise((resolve, reject) => {
-    if (!tokenClient) {
-      tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: cid,
-        scope: SHEETS_SCOPE,
-        callback: resp => {
-          if (resp && resp.access_token) { sheetToken = resp.access_token; resolve(sheetToken); }
-          else reject(new Error("未取得試算表授權。"));
-        },
-      });
-    }
-    tokenClient.requestAccessToken({ prompt: promptMode || "" });
-  });
-}
-
-$("connectSheetBtn").addEventListener("click", async () => {
-  const sid = $("sheetIdInput").value.trim();
-  settings.googleClientId = $("clientIdInput").value.trim();
-  if (!sid) { refreshSheetStatus("請先貼上試算表 ID。", false); return; }
-  settings.sheetId = sid;
-  saveSettings(settings);
-  refreshSheetStatus("正在請求授權…", false);
-  try {
-    await requestSheetToken("consent");
-    refreshSheetStatus("✅ 已連接試算表，記帳時會自動同步。", true);
-  } catch (e) {
-    refreshSheetStatus("連接失敗：" + e.message, false);
+async function retryUnsynced() {
+  const pending = transactions.filter(t => !t.excluded && t.synced !== true);
+  if (!pending.length) { $("retrySyncStatus").textContent = "沒有未同步的紀錄。"; return; }
+  let done = 0, dup = 0, failed = 0;
+  for (const t of pending) {
+    try {
+      const r = await syncTransactionToProxy(t, false, false);
+      if (r.ok || r.duplicate) { t.synced = true; if (r.ok) done++; else dup++; }
+    } catch (e) { failed++; }
   }
-});
-
-$("disconnectSheetBtn").addEventListener("click", () => {
-  const prev = sheetToken;
-  sheetToken = null;
-  if (window.google && google.accounts && google.accounts.oauth2 && prev) google.accounts.oauth2.revoke(prev, () => {});
-  refreshSheetStatus("已斷開試算表。", false);
-});
-
-async function syncTransactionToSheet(tx, skipMonthly) {
-  const sid = (settings.sheetId || "").trim();
-  if (!sid || !sheetToken || tx.excluded) return { ok: false, skipped: true };
-  const sourceLabel = tx.sourceType === "statement" ? "信用卡帳單" : tx.sourceType === "manual" ? "手動輸入" : "收據";
-  const detailRows = tx.items.filter(i => (Number(i.amount) || 0) > 0).map(it => [
-    safeSheetCell(tx.date), safeSheetCell(tx.store), safeSheetCell(it.category), Number(it.amount) || 0,
-    safeSheetCell(tx.paymentMethod), tx.isApplePay ? "是" : "否", sourceLabel,
-    safeSheetCell([it.note || "", tx.notes || ""].filter(Boolean).join("｜")),
-  ]);
-  if (detailRows.length) await sheetsAppend(sid, "明細!A:H", detailRows);
-  if (skipMonthly) return { ok: true };
-
-  const monthLabel = tx.date.slice(0, 7).replace("-", "/");
-  const resp = await sheetsGet(sid, "2026 Expense!A2:N100");
-  const values = resp.values || [];
-  let rowIdx = -1, rollingIdx = -1;
-  values.forEach((r, i) => {
-    const b = (r[1] || "").toString();
-    if (b.startsWith(monthLabel)) rowIdx = i;
-    if (b.trim() === "1Y Rolling $") rollingIdx = i;
-  });
-  const catAmt = {};
-  tx.items.forEach(it => {
-    const ci = CAT_TO_COL[it.category];
-    if (ci != null) catAmt[ci] = (catAmt[ci] || 0) + (Number(it.amount) || 0);
-  });
-  const num = v => Number(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")) || 0;
-  if (rowIdx >= 0) {
-    const sheetRow = rowIdx + 2;
-    const cur = values[rowIdx];
-    const newVals = [];
-    for (let c = 2; c <= 12; c++) {
-      let add = c === 11 ? tx.total : c === 12 ? (tx.isApplePay ? tx.total : 0) : (catAmt[c] || 0);
-      newVals.push(num(cur[c]) + add);
-    }
-    await sheetsUpdate(sid, "2026 Expense!C" + sheetRow + ":M" + sheetRow, [newVals]);
-    return { ok: true };
-  }
-  const insertIndex0 = rollingIdx >= 0 ? rollingIdx + 1 : values.length + 1;
-  const tabId = await getSheetTabId(sid, "2026 Expense");
-  await sheetsInsertRow(sid, tabId, insertIndex0);
-  const newRow = insertIndex0 + 1;
-  const rowVals = new Array(13).fill("");
-  rowVals[1] = monthLabel;
-  for (let c = 2; c <= 11; c++) rowVals[c] = c === 11 ? tx.total : (catAmt[c] || 0);
-  rowVals[12] = tx.isApplePay ? tx.total : 0;
-  await sheetsUpdate(sid, "2026 Expense!A" + newRow + ":M" + newRow, [rowVals]);
-  return { ok: true };
+  saveTx(transactions);
+  renderAll();
+  $("retrySyncStatus").textContent = "補同步完成：成功 " + done + " 筆" + (dup ? "、試算表已有 " + dup + " 筆" : "") + (failed ? "、失敗 " + failed + " 筆（請稍後再試）" : "") + "。";
 }
+
+$("retrySyncBtn").addEventListener("click", async () => {
+  $("retrySyncStatus").textContent = "補同步中…";
+  try { await retryUnsynced(); } catch (e) { $("retrySyncStatus").textContent = "補同步失敗：" + e.message; }
+});
 
 /* ---------- Shared Save & Dedup ---------- */
 async function persistTransaction(rawTx, feedbackEl, options = {}) {
@@ -1391,13 +1270,16 @@ async function persistTransaction(rawTx, feedbackEl, options = {}) {
 
   renderAll();
 
-  if (saved && sheetToken && !options.editId) {
+  if (saved && !options.editId) {
     try {
-      const r = await syncTransactionToSheet(tx, replaced);
-      if (r.ok) msg += " · 已同步試算表";
+      const r = await syncTransactionToProxy(tx, replaced, replaced);
+      if (r.ok) { tx.synced = true; msg += " · 已同步試算表"; }
+      else if (r.duplicate) { tx.synced = true; msg += " · 試算表已有此筆"; }
     } catch {
-      msg += " · 試算表同步失敗";
+      tx.synced = false;
+      msg += " · 試算表同步失敗（可稍後按「補同步」）";
     }
+    saveTx(transactions);
   }
 
   feedbackEl.className = "banner " + (saved ? "banner-ok" : "banner-warn");
@@ -1671,9 +1553,8 @@ function setProcess(label, pct) {
 function hideProcess() { $("processStatus").classList.add("hidden"); }
 
 $("processBtn").addEventListener("click", async () => {
-  const apiKey = getActiveApiKey();
   if (!currentFile || !currentB64) { showError("請先選擇照片或檔案。"); return; }
-  if (!apiKey) { showError("尚未設定 AI 金鑰，請先於「⚙️ 設定 → 進階設定」啟用。"); return; }
+  if (!idToken) { showError("請先用 Google 帳號登入（⚙️ 設定 → Google 登入）。"); return; }
 
   if (window.ShengkaeApiUsage) {
     const guard = window.ShengkaeApiUsage.checkBudgetGuard();
@@ -1690,21 +1571,8 @@ $("processBtn").addEventListener("click", async () => {
   const srcType = $("isStatementCheck").checked ? "statement" : "receipt";
   let logged = false;
   try {
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ parts: [
-          { text: "請依系統提示擷取這份單據並只回傳 JSON。" },
-          { inline_data: { mime_type: currentMime, data: currentB64 } },
-        ] }],
-        generationConfig: { temperature: 0.1, response_mime_type: "application/json" },
-      }),
-    });
+    const data = await proxyPost("extract", { mimeType: currentMime, data: currentB64, isStatement: srcType === "statement", model });
     setProcess("整理結果…", 75);
-    const data = await res.json().catch(() => ({}));
     let usageRec = null;
     if (window.ShengkaeApiUsage) {
       usageRec = window.ShengkaeApiUsage.logCall({
@@ -1712,19 +1580,14 @@ $("processBtn").addEventListener("click", async () => {
         toolName: "🧾 邱家記帳本",
         provider: "Gemini API",
         model,
-        usageMetadata: data && data.usageMetadata,
-        ok: res.ok,
-        status: res.status,
+        usageMetadata: data && data.usage,
+        ok: true,
+        status: 200,
         note: srcType === "statement" ? "信用卡帳單辨識" : "收據辨識",
       });
       logged = true;
     }
-    if (!res.ok) throw new Error((data.error && data.error.message) || ("API 錯誤（HTTP " + res.status + "）"));
-    const text = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || []).map(p => p.text || "").join("");
-    if (!text) throw new Error("AI 沒有回傳內容。");
-    let parsed;
-    try { parsed = JSON.parse(text.replace(/```json|```/g, "").trim()); }
-    catch { parsed = { store: "", date: todayStr(), paymentMethod: "現金", isApplePay: false, excluded: false, total: 0, items: [], notes: "辨識格式異常，請手動確認金額。" }; }
+    const parsed = data.result || { store: "", date: todayStr(), paymentMethod: "現金", isApplePay: false, excluded: false, total: 0, items: [], notes: "辨識格式異常，請手動確認金額。" };
     currentResult = applyRules(parsed);
     currentResult.sourceType = srcType;
     currentResult.fileName = currentFileName;

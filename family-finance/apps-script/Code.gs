@@ -19,20 +19,20 @@ var ALLOWED_MODELS = {
 };
 var MONTHLY_CALL_CAP = 300; // safety cap on Gemini calls per calendar month
 
-var SYSTEM_PROMPT = 'You are a family expense extraction assistant. Extract receipt, bank statement, or credit card bill data into strict JSON.\n\nRules:\n1. Exclude internal transfers, credit card bill payments, investments, dividends, interest, and lottery/refund income: set total to 0, excluded: true, and briefly explain in excludeReason.\n2. For supermarket receipts (e.g., 全聯, 家樂福, Costco), split fresh food/groceries into and household supplies into, distributing discounts proportionally.\n3. Use ONLY these exact category strings:\n,,,,,,,,.\n4. Detect Apple Pay usage when indicated and set isApplePay: true.\n\nOUTPUT — return ONLY a JSON object (no markdown, no extra text):\n{"store": "store name", "date": "YYYY-MM-DD", "paymentMethod": "payment method", "isApplePay": false, "excluded": false, "excludeReason": "", "total": 0, "items": [{"category": "", "amount": 0, "note": ""}], "notes": ""}';
+var SYSTEM_PROMPT = 'You are a family expense extraction assistant. Extract receipt, bank statement, or credit card bill data into strict JSON.\n\nRules:\n1. Exclude internal transfers, credit card bill payments, investments, dividends, interest, and lottery/refund income: set total to 0, excluded: true, and briefly explain in excludeReason.\n2. For supermarket receipts (e.g., 全聯, 家樂福, Costco), split fresh food/groceries into 【食 (Food)】 and household supplies into 【衣/用品 (Shopping)】, distributing discounts proportionally.\n3. Use ONLY these exact category strings:\n   【食 (Food)】, 【住 (Housing)】, 【行 (Transport)】, 【衣/用品 (Shopping)】, 【醫療 (Health)】, 【教育 (Education)】, 【娛樂 (Entertainment)】, 【財務/稅務 (Finance)】, 【現金提領 (Cash)】.\n4. List each receipt line as its own item with its own amount and the item name in note; do not combine multiple lines into one item even when they share a category.\n5. Detect Apple Pay usage when indicated and set isApplePay: true.\n\nOUTPUT — return ONLY a JSON object (no markdown, no extra text):\n{"store": "store name", "date": "YYYY-MM-DD", "paymentMethod": "payment method", "isApplePay": false, "excluded": false, "excludeReason": "", "total": 0, "items": [{"category": "【食 (Food)】", "amount": 0, "note": ""}], "notes": ""}';
 
 var EXCLUDE_KEYWORDS = ['卡款扣繳', '基金申購', '證交款', '申購款', '收益配', '存單利息', '贖回', '發票獎金', '股息'];
 var CAT_RULES = [
-{ kws: ['管理費', '電信', '瓦斯', '台電', '水費', '市水', '房租'], cat: ''},
-{ kws: ['學費', '補習', '書籍', '文具', '高中', '大學'], cat: ''},
-{ kws: ['人壽', '保費', '醫院', '診所', '藥局', '掛號'], cat: ''},
-{ kws: ['ATM', '提款', '領現金'], cat: ''},
-{ kws: ['牌照稅', '房屋稅', '地價稅', '綜所稅', '燃料費', '稅'], cat: ''},
-{ kws: ['加油', '停車', '高鐵', '台鐵', '捷運', 'Uber', '計程車', '悠遊卡'], cat: ''},
-{ kws: ['早餐', '餐廳', '便當', '咖啡', '飲料', '超市', '全聯', '7-11', '全家'], cat: ''}
+{ kws: ['管理費', '電信', '瓦斯', '台電', '水費', '市水', '房租'], cat: '【住 (Housing)】'},
+{ kws: ['學費', '補習', '書籍', '文具', '高中', '大學'], cat: '【教育 (Education)】'},
+{ kws: ['人壽', '保費', '醫院', '診所', '藥局', '掛號'], cat: '【醫療 (Health)】'},
+{ kws: ['ATM', '提款', '領現金'], cat: '【現金提領 (Cash)】'},
+{ kws: ['牌照稅', '房屋稅', '地價稅', '綜所稅', '燃料費', '稅'], cat: '【財務/稅務 (Finance)】'},
+{ kws: ['加油', '停車', '高鐵', '台鐵', '捷運', 'Uber', '計程車', '悠遊卡'], cat: '【行 (Transport)】'},
+{ kws: ['早餐', '餐廳', '便當', '咖啡', '飲料', '超市', '全聯', '7-11', '全家'], cat: '【食 (Food)】'}
 ];
-var CATEGORIES = ['', '', '', '', '', '', '', '', '', '', ''];
-var CAT_TO_COL = { '': 2, '': 3, '': 4, '': 5, '': 6, '': 7, '': 8, '': 9, '': 9, '': 10, '': 9};
+var CATEGORIES = ['【食 (Food)】', '【住 (Housing)】', '【行 (Transport)】', '【衣/用品 (Shopping)】', '【醫療 (Health)】', '【教育 (Education)】', '【娛樂 (Entertainment)】', '【財務/其他 (Finance)】', '【財務/稅務 (Finance)】', '【現金提領 (Cash)】', '【其他 (Other)】'];
+var CAT_TO_COL = { '【食 (Food)】': 2, '【住 (Housing)】': 3, '【行 (Transport)】': 4, '【衣/用品 (Shopping)】': 5, '【醫療 (Health)】': 6, '【教育 (Education)】': 7, '【娛樂 (Entertainment)】': 8, '【財務/其他 (Finance)】': 9, '【財務/稅務 (Finance)】': 9, '【現金提領 (Cash)】': 10, '【其他 (Other)】': 9};
 
 // ---------------------------------------------------------------------
 function doGet(e) {
@@ -184,7 +184,7 @@ function removeReceiptRows(detail, tx) {
   var removed = 0;
   for (var i = vals.length - 1; i >= 0; i--) {
     var r = vals[i];
-    if (fmtDate(r[0]) === (tx.date || '') && String(r[1] || '') === (tx.store || '') && String(r[6] || '') === '收據') {
+    if (normDate(r[0]) === normDate(tx.date) && String(r[1] || '') === (tx.store || '') && String(r[6] || '') === '收據') {
       detail.deleteRow(i + 2);
       removed++;
     }
@@ -198,12 +198,12 @@ if (last < 2) return false;
 var vals = detail.getRange(2, 1, last - 1, 4).getValues(); // date, store, category, amount
 var totals = {};
 vals.forEach(function (r) {
-var d = fmtDate(r[0]), s = String(r[1] || '');
+var d = normDate(r[0]), s = String(r[1] || '');
 if (!d ||!s) return;
 var k = d + '|' + s;
 totals[k] = (totals[k] || 0) + (Number(r[3]) || 0);
 });
-var k = (tx.date || '') + '|' + (tx.store || '');
+var k = normDate(tx.date) + '|' + (tx.store || '');
 return totals[k]!= null && Math.abs(totals[k] - Number(tx.total || 0)) < 0.01;
 }
 
@@ -215,7 +215,7 @@ var vals = sheet.getRange('A2:N100').getValues();
 var rowIdx = -1, rollingIdx = -1;
 vals.forEach(function (r, i) {
 var b = String(r[1] || '');
-if (b.indexOf(monthLabel) === 0) rowIdx = i;
+if (monthOf(r[1]) === monthLabel) rowIdx = i;
 if (b.trim() === '1Y Rolling $') rollingIdx = i;
 });
 var catAmt = {};
@@ -279,13 +279,15 @@ out.total = 0;
 out.items = out.items.map(function (i) { i.amount = 0; return i;});
 }
 out.items = out.items.map(function (i) {
+if ((i.amount == null || i.amount === '') && i.price != null) i.amount = i.price;
+if (!i.note && i.name) i.note = i.name;
 if (!i.category || CATEGORIES.indexOf(i.category) < 0) {
-i.category = categoryFor(out.store + ' ' + (i.note || '')) || '';
+i.category = categoryFor(out.store + ' ' + (i.note || '')) || '【食 (Food)】';
 }
 return i;
 });
 if (!out.items.length && Number(out.total) > 0) {
-out.items = [{ category: categoryFor(out.store) || '', amount: Number(out.total), note: ''}];
+out.items = [{ category: categoryFor(out.store) || '【食 (Food)】', amount: Number(out.total), note: ''}];
 }
 if (out.excluded) out.total = 0;
 else if (out.items.length) out.total = out.items.reduce(function (s, i) { return s + (Number(i.amount) || 0);}, 0);
@@ -297,6 +299,18 @@ if (Object.prototype.toString.call(v) === '[object Date]') {
 return v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
 }
 return String(v || '').slice(0, 10);
+}
+function normDate(v) {
+if (Object.prototype.toString.call(v) === '[object Date]') {
+return v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
+}
+return String(v || '').replace(/\//g, '-').slice(0, 10);
+}
+function monthOf(v) {
+if (Object.prototype.toString.call(v) === '[object Date]') {
+return v.getFullYear() + '/' + ('0' + (v.getMonth() + 1)).slice(-2);
+}
+return String(v || '').replace(/-/g, '/').slice(0, 7);
 }
 
 function todayStr() {
