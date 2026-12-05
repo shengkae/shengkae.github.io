@@ -184,7 +184,7 @@ function removeReceiptRows(detail, tx) {
   var removed = 0;
   for (var i = vals.length - 1; i >= 0; i--) {
     var r = vals[i];
-    if (fmtDate(r[0]) === (tx.date || '') && String(r[1] || '') === (tx.store || '') && String(r[6] || '') === '收據') {
+    if (normDate(r[0]) === normDate(tx.date) && String(r[1] || '') === (tx.store || '') && String(r[6] || '') === '收據') {
       detail.deleteRow(i + 2);
       removed++;
     }
@@ -198,12 +198,12 @@ if (last < 2) return false;
 var vals = detail.getRange(2, 1, last - 1, 4).getValues(); // date, store, category, amount
 var totals = {};
 vals.forEach(function (r) {
-var d = fmtDate(r[0]), s = String(r[1] || '');
+var d = normDate(r[0]), s = String(r[1] || '');
 if (!d ||!s) return;
 var k = d + '|' + s;
 totals[k] = (totals[k] || 0) + (Number(r[3]) || 0);
 });
-var k = (tx.date || '') + '|' + (tx.store || '');
+var k = normDate(tx.date) + '|' + (tx.store || '');
 return totals[k]!= null && Math.abs(totals[k] - Number(tx.total || 0)) < 0.01;
 }
 
@@ -279,6 +279,8 @@ out.total = 0;
 out.items = out.items.map(function (i) { i.amount = 0; return i;});
 }
 out.items = out.items.map(function (i) {
+if ((i.amount == null || i.amount === '') && i.price != null) i.amount = i.price;
+if (!i.note && i.name) i.note = i.name;
 if (!i.category || CATEGORIES.indexOf(i.category) < 0) {
 i.category = categoryFor(out.store + ' ' + (i.note || '')) || '【食 (Food)】';
 }
@@ -297,6 +299,12 @@ if (Object.prototype.toString.call(v) === '[object Date]') {
 return v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
 }
 return String(v || '').slice(0, 10);
+}
+function normDate(v) {
+if (Object.prototype.toString.call(v) === '[object Date]') {
+return v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
+}
+return String(v || '').replace(/\//g, '-').slice(0, 10);
 }
 
 function todayStr() {
