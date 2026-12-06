@@ -921,7 +921,7 @@ footer {
 
           <div class="grid-2" style="margin-top:10px;">
             <div>
-              <label class="field-label" for="modelSelect">辨識模型</label>
+              <label class="field-label" for="modelSelect">帳單辨識模型</label>
               <select id="modelSelect" class="select">
                 <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（最省費）</option>
                 <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（平衡）</option>
@@ -929,6 +929,7 @@ footer {
                 <option value="gemini-2.5-flash">gemini-2.5-flash</option>
                 <option value="gemini-3.5-flash">gemini-3.5-flash</option>
               </select>
+              <p class="hint">收據辨識自動用快速模型，這裡只影響信用卡帳單。</p>
             </div>
             <div>
               <label class="field-label" for="gmailInput">報告收件 Gmail</label>
@@ -1270,32 +1271,40 @@ async function persistTransaction(rawTx, feedbackEl, options = {}) {
 
   renderAll();
 
+  const showFeedback = (text) => {
+    feedbackEl.className = "banner " + (saved ? "banner-ok" : "banner-warn");
+    const canUndo = saved && !options.editId && lastAddedId;
+    feedbackEl.innerHTML = "<span>" + esc(text) + "</span>" +
+      (canUndo ? '<button type="button" class="btn btn-outline btn-sm js-undo">復原</button>' : "");
+    feedbackEl.classList.remove("hidden");
+    const undoBtn = feedbackEl.querySelector(".js-undo");
+    if (undoBtn) {
+      undoBtn.addEventListener("click", () => {
+        transactions = transactions.filter(t => t.id !== lastAddedId);
+        saveTx(transactions);
+        lastAddedId = null;
+        feedbackEl.classList.add("hidden");
+        renderAll();
+      });
+    }
+  };
+
   if (saved && !options.editId) {
+    // Confirm immediately; sheet sync finishes in the background.
+    showFeedback(msg + " · 同步試算表中…");
     try {
       const r = await syncTransactionToProxy(tx, replaced, replaced);
       if (r.ok) { tx.synced = true; msg += " · 已同步試算表"; }
       else if (r.duplicate) { tx.synced = true; msg += " · 試算表已有此筆"; }
+      else { tx.synced = false; msg += " · 試算表同步失敗（可稍後按「補同步」）"; }
     } catch {
       tx.synced = false;
       msg += " · 試算表同步失敗（可稍後按「補同步」）";
     }
     saveTx(transactions);
-  }
-
-  feedbackEl.className = "banner " + (saved ? "banner-ok" : "banner-warn");
-  const canUndo = saved && !options.editId && lastAddedId;
-  feedbackEl.innerHTML = "<span>" + esc(msg) + "</span>" +
-    (canUndo ? '<button type="button" class="btn btn-outline btn-sm js-undo">復原</button>' : "");
-  feedbackEl.classList.remove("hidden");
-  const undoBtn = feedbackEl.querySelector(".js-undo");
-  if (undoBtn) {
-    undoBtn.addEventListener("click", () => {
-      transactions = transactions.filter(t => t.id !== lastAddedId);
-      saveTx(transactions);
-      lastAddedId = null;
-      feedbackEl.classList.add("hidden");
-      renderAll();
-    });
+    showFeedback(msg);
+  } else {
+    showFeedback(msg);
   }
   return { saved, tx };
 }
@@ -1519,6 +1528,20 @@ fileInput.addEventListener("change", () => { if (fileInput.files[0]) handleFile(
 function showError(msg) { $("errorMsg").textContent = msg; $("errorMsg").classList.remove("hidden"); }
 function clearError() { $("errorMsg").classList.add("hidden"); $("errorMsg").textContent = ""; }
 
+async function downscaleImage(file) {
+  // Shrink phone photos before upload: max 1600px long edge, JPEG q0.8.
+  // Receipt text stays legible; upload drops from several MB to ~100-400 KB.
+  const bmp = await createImageBitmap(file);
+  const maxEdge = 1600;
+  const scale = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
+  if (scale >= 1 && file.size < 600000) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  return await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.8));
+}
+
 async function handleFile(file) {
   clearError();
   if (file.size > MAX_UPLOAD_BYTES) {
@@ -1531,8 +1554,15 @@ async function handleFile(file) {
   $("fileName").textContent = "已選取：" + currentFileName;
   $("fileName").classList.remove("hidden");
   $("processBtn").classList.remove("hidden");
+  let blob = file;
+  if (currentMime.startsWith("image/")) {
+    try {
+      const small = await downscaleImage(file);
+      if (small && small.size < file.size) { blob = small; currentMime = "image/jpeg"; }
+    } catch { /* undecodable image (e.g. HEIC): send the original */ }
+  }
   try {
-    const buf = await file.arrayBuffer();
+    const buf = await blob.arrayBuffer();
     let b64 = "";
     const bytes = new Uint8Array(buf);
     for (let i = 0; i < bytes.length; i += 0x8000) b64 += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -1567,6 +1597,11 @@ $("processBtn").addEventListener("click", async () => {
   clearError();
   $("processBtn").disabled = true;
   setProcess("AI 辨識中…", 35);
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    const s = Math.round((Date.now() - t0) / 1000);
+    setProcess("AI 辨識中… " + s + " 秒", Math.min(90, 35 + s * 2));
+  }, 500);
   const model = normalizeModel(settings.model);
   const srcType = $("isStatementCheck").checked ? "statement" : "receipt";
   let logged = false;
@@ -1605,6 +1640,7 @@ $("processBtn").addEventListener("click", async () => {
     hideProcess();
     showError("辨識失敗：" + e.message);
   } finally {
+    clearInterval(tick);
     $("processBtn").disabled = false;
   }
 });

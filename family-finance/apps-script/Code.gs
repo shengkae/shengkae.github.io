@@ -108,7 +108,10 @@ return n + 1;
 
 function geminiExtract(body, email) {
 if (!body.data) throw new Error('missing image data');
-var model = ALLOWED_MODELS[body.model]? body.model: MODEL_DEFAULT;
+var isStatement = !!body.isStatement;
+// Receipts use the fast lite model with minimal thinking (measured
+// ~1.5s vs ~30s for flash-preview); statements keep the chosen model.
+var model = isStatement? (ALLOWED_MODELS[body.model]? body.model: MODEL_DEFAULT): 'gemini-3.5-flash-lite';
 var mime = body.mimeType || 'image/jpeg';
 monthlyGuard();
 var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
@@ -120,6 +123,7 @@ contents: [{ parts: [
 ]}],
 generationConfig: { temperature: 0.1, response_mime_type: 'application/json'}
 };
+if (!isStatement) payload.generationConfig.thinkingConfig = { thinkingLevel: 'minimal'};
 var resp = UrlFetchApp.fetch(url, {
 method: 'post',
 contentType: 'application/json',
@@ -137,7 +141,7 @@ var parsed;
 try { parsed = JSON.parse(text.replace(/```json|```/g, '').trim());}
 catch (err) { parsed = { store: '', date: todayStr(), paymentMethod: '現金', isApplePay: false, excluded: false, total: 0, items: [], notes: '辨識格式異常，請手動確認金額。'};}
 parsed = applyRules(parsed);
-parsed.sourceType = body.isStatement? 'statement': 'receipt';
+parsed.sourceType = isStatement? 'statement': 'receipt';
 return { ok: true, result: parsed, usage: data.usageMetadata || null, model: model};
 }
 
