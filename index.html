@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="Shengkae's client-side browser tools with live API usage & token traffic monitor to prevent overspending." />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';" />
-<title>shengkae.github.io — Tools & API Usage Monitor</title>
+<meta name="description" content="Shengkae's client-side browser tools." />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self';" />
+<title>shengkae.github.io — Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -49,6 +49,7 @@ html, body {
 
 .num { font-variant-numeric: tabular-nums; }
 .hidden { display: none !important; }
+.owner-auth-status { color: var(--text-muted); font-size: 0.8rem; }
 
 .container {
   max-width: 920px;
@@ -502,16 +503,19 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
   <header class="hero">
     <div>
       <h1>Shengkae's Tools</h1>
-      <p>Small browser tools, running client-side — with live API & token traffic tracking.</p>
+      <p>Small browser tools, running client-side.</p>
     </div>
     <div class="controls">
-      <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer" class="btn">📊 AI Studio 官方用量</a>
-      <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer" class="btn">💳 Cloud 帳單中心</a>
+      <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer" class="btn hidden" data-owner-only aria-hidden="true">📊 AI Studio 官方用量</a>
+      <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer" class="btn hidden" data-owner-only aria-hidden="true">💳 Cloud 帳單中心</a>
+      <div id="ownerSignIn" aria-label="管理員登入"></div>
+      <span id="ownerAuthStatus" class="owner-auth-status" role="status"></span>
+      <button id="ownerSignOut" type="button" class="btn hidden">登出</button>
     </div>
   </header>
 
   <!-- API Usage & Token Traffic Monitor -->
-  <section class="panel" aria-label="API 使用狀況與 Token 流量監控">
+  <section id="ownerDashboard" class="panel hidden" data-owner-only aria-hidden="true" aria-label="API 使用狀況與 Token 流量監控">
     <div class="panel-head">
       <div class="panel-title-wrap">
         <h2 class="panel-title">🛡️ API 使用狀況與 Token 流量（防超支監控）</h2>
@@ -650,7 +654,7 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
   <!-- Tools Directory -->
   <h2 class="section-heading">🧰 所有工具</h2>
   <div class="tools-grid">
-    <a href="./family-finance/" class="tool-card">
+    <a href="./family-finance/" class="tool-card hidden" data-owner-only aria-hidden="true">
       <div>
         <div class="tool-card-top">
           <h2>🧾 邱家財務管家</h2>
@@ -731,6 +735,7 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
 
   var $ = function (id) { return document.getElementById(id); };
   var showAllLogs = false;
+  var ownerAuthorized = false;
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -787,6 +792,7 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
   }
 
   function render() {
+    if (!ownerAuthorized) return;
     populateMonths();
     var month = $("monthSelect").value || API.currentMonthStr();
     var sum = API.getMonthSummary(month);
@@ -955,7 +961,100 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
     if (e.key === "shengkae-api-usage-v1") render();
   });
 
+  window.__setOwnerDashboardAuthorized = function (authorized) {
+    ownerAuthorized = Boolean(authorized);
+    if (ownerAuthorized) render();
+  };
+
   render();
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+
+  var OWNER_EMAIL = "sc1076@gmail.com";
+  var GOOGLE_CLIENT_ID = "1051861441495-cnq59gsrivhbrveh9g451246jrr7sf8h.apps.googleusercontent.com";
+  var PROXY_URL = "https://script.google.com/macros/s/AKfycbyciHTpkawDzr0ou_WbRxSSOoCyRvnkTV-DPh8dNnXDsZVxwNvBEMup90tfkTmPESSP/exec";
+  var LS_OWNER_AUTHED = "shengkae-owner-authed";
+  var statusEl = document.getElementById("ownerAuthStatus");
+  var signInEl = document.getElementById("ownerSignIn");
+  var signOutBtn = document.getElementById("ownerSignOut");
+
+  function setStatus(text) {
+    if (statusEl) statusEl.textContent = text || "";
+  }
+
+  function setOwnerVisible(visible) {
+    document.querySelectorAll("[data-owner-only]").forEach(function (el) {
+      el.classList.toggle("hidden", !visible);
+      el.setAttribute("aria-hidden", visible ? "false" : "true");
+    });
+    if (signInEl) signInEl.classList.toggle("hidden", visible);
+    if (signOutBtn) signOutBtn.classList.toggle("hidden", !visible);
+    if (window.__setOwnerDashboardAuthorized) {
+      window.__setOwnerDashboardAuthorized(visible);
+    }
+  }
+
+  async function verifyOwner(credential) {
+    setStatus("驗證中…");
+    try {
+      var res = await fetch(PROXY_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ action: "ping", idToken: credential })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (res.ok && data.ok && data.email === OWNER_EMAIL) {
+        try { localStorage.setItem(LS_OWNER_AUTHED, "1"); localStorage.setItem("chiu-finance-authed", "1"); } catch (e) {}
+        setOwnerVisible(true);
+        setStatus("");
+        return;
+      }
+      try { localStorage.removeItem(LS_OWNER_AUTHED); } catch (e) {}
+      setOwnerVisible(false);
+      setStatus("此帳號沒有管理員權限");
+    } catch (e) {
+      setOwnerVisible(false);
+      setStatus("驗證失敗，請稍後再試");
+    }
+  }
+
+  function initGis() {
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: function (resp) {
+        if (resp && resp.credential) verifyOwner(resp.credential);
+      },
+      auto_select: false
+    });
+    google.accounts.id.renderButton(signInEl, {
+      theme: "outline",
+      size: "medium",
+      text: "signin_with"
+    });
+    try {
+      if (localStorage.getItem(LS_OWNER_AUTHED) === "1") {
+        google.accounts.id.prompt();
+      }
+    } catch (e) {}
+  }
+
+  signOutBtn.addEventListener("click", function () {
+    try { localStorage.removeItem(LS_OWNER_AUTHED); } catch (e) {}
+    try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+    setOwnerVisible(false);
+    setStatus("");
+  });
+
+  setOwnerVisible(false);
+  var script = document.createElement("script");
+  script.src = "https://accounts.google.com/gsi/client";
+  script.async = true;
+  script.onload = initGis;
+  script.onerror = function () { setStatus("Google 登入元件載入失敗"); };
+  document.head.appendChild(script);
 })();
 </script>
 </body>
