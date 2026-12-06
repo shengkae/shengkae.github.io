@@ -806,6 +806,7 @@ footer {
       <button id="discardTxBtn" type="button" class="btn btn-ghost btn-sm">捨棄</button>
     </div>
     <p id="reviewNote" class="hint" style="margin-top:0; margin-bottom:12px;"></p>
+    <div id="duplicateWarn" class="banner banner-warn hidden" style="margin-bottom:12px;"></div>
 
     <div class="grid-2">
       <div class="field">
@@ -977,6 +978,7 @@ const CATEGORY_DEFS = [
   { key: "【娛樂 (Entertainment)】", short: "娛樂", icon: "🎬" },
   { key: "【財務/稅務 (Finance)】", short: "財務稅務", icon: "💰" },
   { key: "【現金提領 (Cash)】", short: "領現金", icon: "💵" },
+  { key: "洗$中心", short: "洗$中心", icon: "🧺" },
 ];
 const CATEGORIES = CATEGORY_DEFS.map(c => c.key);
 const ALLOWED_MODELS = new Set([
@@ -1069,7 +1071,7 @@ if (settings.apiKey || settings.googleClientId || settings.sheetId) {
   saveSettings(settings);
 }
 let transactions = loadTx();
-let currentFile = null, currentFileName = "", currentMime = "", currentB64 = "";
+let currentFile = null, currentFileName = "", currentMime = "", currentB64 = "", currentReceiptHash = "";
 let currentResult = null;
 let editingTxId = null;
 let lastAddedId = null;
@@ -1199,8 +1201,18 @@ async function proxyPost(action, extra) {
     body: JSON.stringify({ action, idToken, ...(extra || {}) }),
   });
   const data = await res.json().catch(() => ({}));
+  if (data && data.duplicate) return data;
   if (!res.ok || !data.ok) throw new Error((data && data.error) || ("代理錯誤（HTTP " + res.status + "）"));
   return data;
+}
+
+function duplicateMessage(existing, reason) {
+  const e = existing || {};
+  const parts = [e.date, e.store, e.total ? fmt$(e.total) : ""].filter(Boolean).join(" · ");
+  const by = e.uploaderEmail ? "，上傳者：" + e.uploaderEmail : "";
+  return reason === "same-receipt"
+    ? "⚠️ 這張收據已上傳過" + (parts ? "（" + parts + by + "）" : by ? "（" + by.slice(1) + "）" : "") + "。"
+    : "⚠️ 疑似重複收據：總表已有相同日期、商店與金額" + (parts ? "（" + parts + by + "）" : "") + "。";
 }
 
 // Sync one transaction to the shared sheet via the proxy. skipMonthly keeps
@@ -1217,7 +1229,7 @@ async function retryUnsynced() {
   let done = 0, dup = 0, failed = 0;
   for (const t of pending) {
     try {
-      const r = await syncTransactionToProxy(t, false, false);
+      const r = await syncTransactionToProxy(t, false, !!t.duplicateOverride);
       if (r.ok || r.duplicate) { t.synced = true; if (r.ok) done++; else dup++; }
     } catch (e) { failed++; }
   }
@@ -1234,6 +1246,7 @@ $("retrySyncBtn").addEventListener("click", async () => {
 /* ---------- Shared Save & Dedup ---------- */
 async function persistTransaction(rawTx, feedbackEl, options = {}) {
   const tx = applyRules(rawTx);
+  if (!tx.uploaderEmail && idEmail) tx.uploaderEmail = idEmail;
   let saved = false, replaced = false, msg = "";
 
   if (options.editId) {
@@ -1241,6 +1254,8 @@ async function persistTransaction(rawTx, feedbackEl, options = {}) {
     if (idx >= 0) {
       tx.id = options.editId;
       tx.createdAt = transactions[idx].createdAt || new Date().toISOString();
+      tx.uploaderEmail = transactions[idx].uploaderEmail || tx.uploaderEmail || "";
+      tx.receiptHash = transactions[idx].receiptHash || tx.receiptHash || "";
       transactions[idx] = tx;
       saveTx(transactions);
       msg = "✅ 已更新：" + (tx.store || catDef(tx.items[0]?.category).short) + " " + fmt$(tx.total);
@@ -1249,7 +1264,10 @@ async function persistTransaction(rawTx, feedbackEl, options = {}) {
   } else {
     tx.id = "tx_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     tx.createdAt = new Date().toISOString();
-    const dup = transactions.find(t => t.store === tx.store && t.total === tx.total && t.date === tx.date && !t.excluded && !tx.excluded);
+    const dup = transactions.find(t => !t.excluded && !tx.excluded && (
+      (tx.receiptHash && t.receiptHash === tx.receiptHash) ||
+      (t.store === tx.store && t.total === tx.total && t.date === tx.date)
+    ));
     if (dup && tx.sourceType === "statement") {
       transactions = transactions.filter(t => t.id !== dup.id);
       transactions.push(tx);
@@ -1258,9 +1276,13 @@ async function persistTransaction(rawTx, feedbackEl, options = {}) {
       saved = true;
       replaced = true;
       lastAddedId = tx.id;
-    } else if (dup) {
-      msg = "⚠️ 已有相同商店、金額與日期的紀錄，未重複存入。";
+    } else if (dup && !options.forceDuplicate) {
+      msg = duplicateMessage(
+        { date: dup.date, store: dup.store, total: dup.total, uploaderEmail: dup.uploaderEmail },
+        tx.receiptHash && dup.receiptHash === tx.receiptHash ? "same-receipt" : "same-transaction"
+      ) + "未重複存入。";
     } else {
+      if (dup && options.forceDuplicate) tx.duplicateOverride = true;
       transactions.push(tx);
       saveTx(transactions);
       msg = "✅ 已記下：" + (tx.store || catDef(tx.items[0]?.category).short) + " " + fmt$(tx.total);
@@ -1293,15 +1315,21 @@ async function persistTransaction(rawTx, feedbackEl, options = {}) {
     // Confirm immediately; sheet sync finishes in the background.
     showFeedback(msg + " · 同步試算表中…");
     try {
-      const r = await syncTransactionToProxy(tx, replaced, replaced);
+      const r = await syncTransactionToProxy(tx, replaced, replaced || !!options.forceDuplicate);
       if (r.ok) { tx.synced = true; msg += " · 已同步試算表"; }
-      else if (r.duplicate) { tx.synced = true; msg += " · 試算表已有此筆"; }
+      else if (r.duplicate) {
+        transactions = transactions.filter(t => t.id !== tx.id);
+        lastAddedId = null;
+        saved = false;
+        msg = duplicateMessage(r.existing, r.reason) + "未重複存入。";
+      }
       else { tx.synced = false; msg += " · 試算表同步失敗（可稍後按「補同步」）"; }
     } catch {
       tx.synced = false;
       msg += " · 試算表同步失敗（可稍後按「補同步」）";
     }
     saveTx(transactions);
+    renderAll();
     showFeedback(msg);
   } else {
     showFeedback(msg);
@@ -1542,6 +1570,13 @@ async function downscaleImage(file) {
   return await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.8));
 }
 
+async function receiptHashOf(file) {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch { return ""; }
+}
+
 async function handleFile(file) {
   clearError();
   if (file.size > MAX_UPLOAD_BYTES) {
@@ -1550,6 +1585,7 @@ async function handleFile(file) {
   }
   currentFile = file;
   currentFileName = file.name || "receipt";
+  currentReceiptHash = await receiptHashOf(file);
   currentMime = file.type || (currentFileName.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg");
   $("fileName").textContent = "已選取：" + currentFileName;
   $("fileName").classList.remove("hidden");
@@ -1585,6 +1621,16 @@ function hideProcess() { $("processStatus").classList.add("hidden"); }
 $("processBtn").addEventListener("click", async () => {
   if (!currentFile || !currentB64) { showError("請先選擇照片或檔案。"); return; }
   if (!idToken) { showError("請先用 Google 帳號登入（⚙️ 設定 → Google 登入）。"); return; }
+  if (!$("isStatementCheck").checked && currentReceiptHash) {
+    const localDup = transactions.find(t => t.receiptHash === currentReceiptHash && !t.excluded);
+    if (localDup) {
+      showError(duplicateMessage(
+        { date: localDup.date, store: localDup.store, total: localDup.total, uploaderEmail: localDup.uploaderEmail },
+        "same-receipt"
+      ) + "已停止辨識，未重複存入。");
+      return;
+    }
+  }
 
   if (window.ShengkaeApiUsage) {
     const guard = window.ShengkaeApiUsage.checkBudgetGuard();
@@ -1606,7 +1652,12 @@ $("processBtn").addEventListener("click", async () => {
   const srcType = $("isStatementCheck").checked ? "statement" : "receipt";
   let logged = false;
   try {
-    const data = await proxyPost("extract", { mimeType: currentMime, data: currentB64, isStatement: srcType === "statement", model });
+    const data = await proxyPost("extract", { mimeType: currentMime, data: currentB64, isStatement: srcType === "statement", model, receiptHash: currentReceiptHash });
+    if (data.duplicateUpload) {
+      hideProcess();
+      showError(duplicateMessage(data.existing, data.reason || "same-receipt") + "已停止辨識，未重複存入。");
+      return;
+    }
     setProcess("整理結果…", 75);
     let usageRec = null;
     if (window.ShengkaeApiUsage) {
@@ -1626,7 +1677,15 @@ $("processBtn").addEventListener("click", async () => {
     currentResult = applyRules(parsed);
     currentResult.sourceType = srcType;
     currentResult.fileName = currentFileName;
+    currentResult.receiptHash = srcType === "receipt" ? currentReceiptHash : "";
+    currentResult.uploaderEmail = idEmail;
     currentResult.usageRec = usageRec;
+    if (srcType === "receipt" && !currentResult.excluded) {
+      try {
+        const dupCheck = await proxyPost("checkDuplicate", { tx: currentResult });
+        if (dupCheck.duplicate) currentResult.duplicateWarning = dupCheck;
+      } catch { /* save-time check still applies */ }
+    }
     showReview(currentResult);
     setProcess("完成！", 100);
     setTimeout(hideProcess, 700);
@@ -1655,7 +1714,15 @@ function showReview(d) {
   $("reviewSec").classList.remove("hidden");
   const u = d.usageRec;
   const uTxt = u && u.totalTokens ? (" · " + u.totalTokens.toLocaleString() + " tokens") : "";
-  $("reviewNote").textContent = (d.fileName || "收據") + uTxt;
+  $("reviewNote").textContent = (d.fileName || "收據") + uTxt + (d.uploaderEmail ? " · 上傳者：" + d.uploaderEmail : "");
+  const dupWarn = $("duplicateWarn");
+  if (d.duplicateWarning) {
+    dupWarn.textContent = duplicateMessage(d.duplicateWarning.existing, d.duplicateWarning.reason) + "存入前會再請你確認。";
+    dupWarn.classList.remove("hidden");
+  } else {
+    dupWarn.textContent = "";
+    dupWarn.classList.add("hidden");
+  }
   $("rvStore").value = d.store || "";
   $("rvDate").value = (d.date || todayStr()).slice(0, 10);
   $("rvPay").value = d.paymentMethod || "";
@@ -1681,7 +1748,7 @@ $("saveTxBtn").addEventListener("click", async () => {
     amount: Number(row.querySelector(".rv-amt").value) || 0,
     note: "",
   })).filter(i => i.amount > 0);
-  const { saved } = await persistTransaction({
+  const draft = {
     store: $("rvStore").value.trim(),
     date: $("rvDate").value || todayStr(),
     paymentMethod: $("rvPay").value.trim(),
@@ -1692,7 +1759,27 @@ $("saveTxBtn").addEventListener("click", async () => {
     notes: $("rvNotes").value.trim(),
     sourceType: currentResult ? currentResult.sourceType : "receipt",
     fileName: currentResult ? currentResult.fileName : "",
-  }, $("saveMsg"));
+    receiptHash: currentResult ? (currentResult.receiptHash || "") : "",
+    uploaderEmail: idEmail,
+  };
+  let forceDuplicate = false;
+  if (draft.sourceType === "receipt" && !draft.excluded && idToken) {
+    try {
+      const dupCheck = await proxyPost("checkDuplicate", { tx: draft });
+      if (dupCheck.duplicate) {
+        const ok = confirm(duplicateMessage(dupCheck.existing, dupCheck.reason) + "\n\n確定這是另一筆消費，仍要存入嗎？");
+        if (!ok) {
+          const msgEl = $("saveMsg");
+          msgEl.className = "banner banner-warn";
+          msgEl.textContent = duplicateMessage(dupCheck.existing, dupCheck.reason) + "未存入。";
+          msgEl.classList.remove("hidden");
+          return;
+        }
+        forceDuplicate = true;
+      }
+    } catch { /* append-time check still applies */ }
+  }
+  const { saved } = await persistTransaction(draft, $("saveMsg"), { forceDuplicate });
   if (saved) setTimeout(() => { $("reviewSec").classList.add("hidden"); currentResult = null; }, 1200);
 });
 
@@ -1738,7 +1825,7 @@ function renderLedger() {
       : firstCat.short;
     const dateShort = (t.date || "").slice(5).replace("-", "/");
     const payTxt = (t.isApplePay ? "🍎 Apple Pay" : (t.paymentMethod || ""));
-    const subParts = [dateShort, catSummary, payTxt, t.notes].filter(Boolean).join(" · ");
+    const subParts = [dateShort, catSummary, payTxt, t.uploaderEmail ? "上傳者：" + t.uploaderEmail : "", t.notes].filter(Boolean).join(" · ");
 
     const row = document.createElement("div");
     row.className = "tx-row";
@@ -1795,11 +1882,19 @@ function renderLedger() {
   }
 }
 
+// 洗$中心 is tracked separately in the sheet (column N) and excluded
+// from 總消費支出, so it does not count toward the monthly budget total.
+function countedTotal(t) {
+  const wash = (t.items || []).filter(i => i.category === "洗$中心")
+    .reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+  return (Number(t.total) || 0) - wash;
+}
+
 function renderDashboard() {
   const cur = curMonthStr();
   const limit = getBudgetLimit();
   const monthTx = transactions.filter(t => monthOf(t.date) === cur && !t.excluded);
-  const total = monthTx.reduce((s, t) => s + (Number(t.total) || 0), 0);
+  const total = monthTx.reduce((s, t) => s + countedTotal(t), 0);
   const rem = limit - total;
   const pct = Math.max(0, Math.min(100, (total / limit) * 100));
 
@@ -1822,7 +1917,7 @@ $("reportBtn").addEventListener("click", () => {
   const cur = curMonthStr();
   const limit = getBudgetLimit();
   const monthTx = transactions.filter(t => monthOf(t.date) === cur && !t.excluded);
-  const total = monthTx.reduce((s, t) => s + (Number(t.total) || 0), 0);
+  const total = monthTx.reduce((s, t) => s + countedTotal(t), 0);
   const rem = limit - total;
   const byCat = {};
   monthTx.forEach(t => (t.items || []).forEach(i => { byCat[i.category] = (byCat[i.category] || 0) + (Number(i.amount) || 0); }));

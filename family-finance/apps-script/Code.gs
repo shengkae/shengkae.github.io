@@ -31,8 +31,8 @@ var CAT_RULES = [
 { kws: ['加油', '停車', '高鐵', '台鐵', '捷運', 'Uber', '計程車', '悠遊卡'], cat: '【行 (Transport)】'},
 { kws: ['早餐', '餐廳', '便當', '咖啡', '飲料', '超市', '全聯', '7-11', '全家'], cat: '【食 (Food)】'}
 ];
-var CATEGORIES = ['【食 (Food)】', '【住 (Housing)】', '【行 (Transport)】', '【衣/用品 (Shopping)】', '【醫療 (Health)】', '【教育 (Education)】', '【娛樂 (Entertainment)】', '【財務/其他 (Finance)】', '【財務/稅務 (Finance)】', '【現金提領 (Cash)】', '【其他 (Other)】'];
-var CAT_TO_COL = { '【食 (Food)】': 2, '【住 (Housing)】': 3, '【行 (Transport)】': 4, '【衣/用品 (Shopping)】': 5, '【醫療 (Health)】': 6, '【教育 (Education)】': 7, '【娛樂 (Entertainment)】': 8, '【財務/其他 (Finance)】': 9, '【財務/稅務 (Finance)】': 9, '【現金提領 (Cash)】': 10, '【其他 (Other)】': 9};
+var CATEGORIES = ['【食 (Food)】', '【住 (Housing)】', '【行 (Transport)】', '【衣/用品 (Shopping)】', '【醫療 (Health)】', '【教育 (Education)】', '【娛樂 (Entertainment)】', '【財務/其他 (Finance)】', '【財務/稅務 (Finance)】', '【現金提領 (Cash)】', '【其他 (Other)】', '洗$中心'];
+var CAT_TO_COL = { '【食 (Food)】': 2, '【住 (Housing)】': 3, '【行 (Transport)】': 4, '【衣/用品 (Shopping)】': 5, '【醫療 (Health)】': 6, '【教育 (Education)】': 7, '【娛樂 (Entertainment)】': 8, '【財務/其他 (Finance)】': 9, '【財務/稅務 (Finance)】': 9, '【現金提領 (Cash)】': 10, '【其他 (Other)】': 9, '洗$中心': 13};
 
 // ---------------------------------------------------------------------
 function doGet(e) {
@@ -46,6 +46,7 @@ var email = verifyIdToken(body.idToken || '');
 var action = body.action || '';
 if (action === 'ping') return jsonOut({ ok: true, email: email});
 if (action === 'extract') return jsonOut(geminiExtract(body, email));
+if (action === 'checkDuplicate') return jsonOut(checkDuplicate(body, email));
 if (action === 'append') return jsonOut(appendTx(body.tx || {}, !!body.force, !!body.skipMonthly, email));
 return jsonOut({ ok: false, error: 'unknown action: ' + action});
 } catch (err) {
@@ -106,6 +107,55 @@ props.setProperty(key, String(n + 1));
 return n + 1;
 }
 
+function getDetailSheet() {
+var ss = SpreadsheetApp.openById(SHEET_ID);
+var detail = ss.getSheetByName('明細');
+if (!detail) throw new Error('找不到試算表分頁「明細」。');
+var headers = detail.getRange(1, 9, 1, 2).getValues()[0];
+if (headers[0] !== '上傳者 Gmail' || headers[1] !== '收據指紋') {
+detail.getRange(1, 9, 1, 2).setValues([['上傳者 Gmail', '收據指紋']]);
+}
+return { ss: ss, detail: detail };
+}
+
+function findDuplicate(detail, tx) {
+var last = detail.getLastRow();
+if (last < 2) return null;
+var vals = detail.getRange(2, 1, last - 1, 10).getValues();
+var groups = {};
+var hashHit = null;
+vals.forEach(function (r) {
+var d = normDate(r[0]), s = String(r[1] || '');
+if (!d || !s) return;
+var k = d + '|' + s;
+if (!groups[k]) groups[k] = { date: d, store: s, total: 0, uploaderEmail: String(r[8] || '') };
+groups[k].total += Number(r[3]) || 0;
+if (!groups[k].uploaderEmail && r[8]) groups[k].uploaderEmail = String(r[8]);
+if (tx.receiptHash && String(r[9] || '') === String(tx.receiptHash)) hashHit = groups[k];
+});
+if (hashHit) return { duplicate: true, reason: 'same-receipt', existing: hashHit };
+if (tx.date && tx.store && Number(tx.total) > 0) {
+var hit = groups[normDate(tx.date) + '|' + tx.store];
+if (hit && Math.abs(hit.total - Number(tx.total || 0)) < 0.01) {
+return { duplicate: true, reason: 'same-transaction', existing: hit };
+}
+}
+return null;
+}
+
+function checkDuplicate(body, email) {
+var tx = applyRules(body.tx || {});
+if (body.receiptHash && !tx.receiptHash) tx.receiptHash = body.receiptHash;
+var dup = findDuplicate(getDetailSheet().detail, tx);
+return {
+ok: true,
+duplicate: !!dup,
+reason: dup ? dup.reason : '',
+existing: dup ? dup.existing : null,
+by: email
+};
+}
+
 function geminiExtract(body, email) {
 if (!body.data) throw new Error('missing image data');
 var isStatement = !!body.isStatement;
@@ -113,6 +163,10 @@ var isStatement = !!body.isStatement;
 // ~1.5s vs ~30s for flash-preview); statements keep the chosen model.
 var model = isStatement? (ALLOWED_MODELS[body.model]? body.model: MODEL_DEFAULT): 'gemini-3.5-flash-lite';
 var mime = body.mimeType || 'image/jpeg';
+if (!isStatement && body.receiptHash) {
+var dup = findDuplicate(getDetailSheet().detail, { receiptHash: body.receiptHash });
+if (dup) return { ok: true, duplicateUpload: true, reason: dup.reason, existing: dup.existing, by: email };
+}
 monthlyGuard();
 var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
 var payload = {
@@ -146,14 +200,14 @@ return { ok: true, result: parsed, usage: data.usageMetadata || null, model: mod
 }
 
 // ---------------------------------------------------------------------
-// Append one transaction to 明細!A:H and update the 2026 Expense monthly
-// row. Mirrors the web page's syncTransactionToSheet logic.
+// Append one transaction to 明細!A:J and update the 2026 Expense monthly
+// row. Columns I/J record the verified uploader Gmail and receipt hash.
 function appendTx(tx, force, skipMonthly, email) {
 tx = applyRules(tx || {});
 if (tx.excluded) return { ok: true, skipped: 'excluded'};
-var ss = SpreadsheetApp.openById(SHEET_ID);
-var detail = ss.getSheetByName('明細');
-if (!detail) throw new Error('找不到試算表分頁「明細」。');
+var sheetRef = getDetailSheet();
+var ss = sheetRef.ss;
+var detail = sheetRef.detail;
 var sourceLabel = tx.sourceType === 'statement'? '信用卡帳單': tx.sourceType === 'manual'? '手動輸入': '收據';
 var items = (tx.items || []).filter(function (i) { return (Number(i.amount) || 0) > 0;});
 if (!items.length) return { ok: false, error: 'no positive-amount items to sync'};
@@ -162,18 +216,27 @@ if (!items.length) return { ok: false, error: 'no positive-amount items to sync'
   // remove them first so 明細 never double-counts the same expense.
   if (tx.sourceType === 'statement') removeReceiptRows(detail, tx);
 
-if (!force && isDuplicate(detail, tx)) {
-return { ok: false, duplicate: true, error: '已有相同商店、金額與日期的紀錄，未重複存入。'};
+var dup = !force ? findDuplicate(detail, tx) : null;
+if (dup) {
+return {
+ok: false,
+duplicate: true,
+reason: dup.reason,
+existing: dup.existing,
+error: dup.reason === 'same-receipt'
+? '這張收據已上傳過，未重複存入。'
+: '已有相同商店、金額與日期的紀錄，未重複存入。'
+};
 }
 
 var note = [tx.notes || ''].filter(Boolean).join('｜');
 var rows = items.map(function (it) {
 return [tx.date || '', tx.store || '', it.category || '', Number(it.amount) || 0,
 tx.paymentMethod || '現金', tx.isApplePay? '是': '否', sourceLabel,
-[it.note || '', note].filter(Boolean).join('｜')];
+[it.note || '', note].filter(Boolean).join('｜'), email, tx.receiptHash || ''];
 });
 var startRow = detail.getLastRow() + 1;
-detail.getRange(startRow, 1, rows.length, 8).setValues(rows);
+detail.getRange(startRow, 1, rows.length, 10).setValues(rows);
 if (!skipMonthly) updateMonthly(ss, tx, items);
 return { ok: true, rows: rows.length, by: email};
 }
@@ -196,21 +259,6 @@ function removeReceiptRows(detail, tx) {
   return removed;
 }
 
-function isDuplicate(detail, tx) {
-var last = detail.getLastRow();
-if (last < 2) return false;
-var vals = detail.getRange(2, 1, last - 1, 4).getValues(); // date, store, category, amount
-var totals = {};
-vals.forEach(function (r) {
-var d = normDate(r[0]), s = String(r[1] || '');
-if (!d ||!s) return;
-var k = d + '|' + s;
-totals[k] = (totals[k] || 0) + (Number(r[3]) || 0);
-});
-var k = normDate(tx.date) + '|' + (tx.store || '');
-return totals[k]!= null && Math.abs(totals[k] - Number(tx.total || 0)) < 0.01;
-}
-
 function updateMonthly(ss, tx, items) {
 var sheet = ss.getSheetByName('2026 Expense');
 if (!sheet) return;
@@ -228,15 +276,18 @@ var ci = CAT_TO_COL[it.category];
 if (ci!= null) catAmt[ci] = (catAmt[ci] || 0) + (Number(it.amount) || 0);
 });
 var num = function (v) { return Number(String(v == null? '': v).replace(/[^0-9.\-]/g, '')) || 0;};
+// 洗$中心 (column N) is tracked separately in the sheet and is not part
+// of 總消費支出, so exclude it from the total / Apple Pay additions.
+var countedTotal = Number(tx.total || 0) - (catAmt[13] || 0);
 if (rowIdx >= 0) {
 var sheetRow = rowIdx + 2;
 var cur = vals[rowIdx];
 var newVals = [];
-for (var c = 2; c <= 12; c++) {
-var add = c === 11? Number(tx.total || 0): c === 12? (tx.isApplePay? Number(tx.total || 0): 0): (catAmt[c] || 0);
+for (var c = 2; c <= 13; c++) {
+var add = c === 11? countedTotal: c === 12? (tx.isApplePay? countedTotal: 0): (catAmt[c] || 0);
 newVals.push(num(cur[c]) + add);
 }
-sheet.getRange(sheetRow, 3, 1, 11).setValues([newVals]);
+sheet.getRange(sheetRow, 3, 1, 12).setValues([newVals]);
 return;
 }
   // Insert a new month row just before the "1Y Rolling $" row (or append
@@ -249,11 +300,12 @@ return;
   } else {
     newRow = sheet.getLastRow() + 1;
   }
-var rowVals = new Array(13).fill('');
+var rowVals = new Array(14).fill('');
 rowVals[1] = monthLabel;
-for (var c2 = 2; c2 <= 11; c2++) rowVals[c2] = c2 === 11? Number(tx.total || 0): (catAmt[c2] || 0);
-rowVals[12] = tx.isApplePay? Number(tx.total || 0): 0;
-sheet.getRange(newRow, 1, 1, 13).setValues([rowVals]);
+for (var c2 = 2; c2 <= 11; c2++) rowVals[c2] = c2 === 11? countedTotal: (catAmt[c2] || 0);
+rowVals[12] = tx.isApplePay? countedTotal: 0;
+rowVals[13] = catAmt[13] || 0;
+sheet.getRange(newRow, 1, 1, 14).setValues([rowVals]);
 }
 
 // ---------------------------------------------------------------------
