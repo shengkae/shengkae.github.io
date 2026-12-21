@@ -35,7 +35,6 @@
     alarm: $("alarmSelect"),
     url: $("eventUrl"),
     desc: $("eventDesc"),
-    includeTransit: $("includeTransitToggle"),
 
     tagTitle: $("tagTitle"),
     tagDate: $("tagDate"),
@@ -963,10 +962,6 @@
     currentAdvice = advice;
     renderTransitAdvice(advice);
 
-    if (els.includeTransit.checked) {
-      ev.transitNote = advice.summaryText;
-    }
-
     if (ev.startDate) {
       var icsContent = ICS.generate(ev);
       els.filenamePreview.textContent = ICS.sanitizeFilename(ev, 1);
@@ -1125,7 +1120,7 @@
     [
       els.title, els.startDate, els.endDate, els.startTime, els.endTime,
       els.location, els.route, els.alarm, els.url, els.desc,
-      els.includeTransit, els.dayTypeOverride
+      els.dayTypeOverride
     ].forEach(function (node) {
       node.addEventListener("input", refreshOutputs);
       node.addEventListener("change", refreshOutputs);
@@ -1156,9 +1151,6 @@
         els.startDate.focus();
         return;
       }
-      if (els.includeTransit.checked && currentAdvice) {
-        ev.transitNote = currentAdvice.summaryText;
-      }
       var content = ICS.generate(ev);
       var fname = ICS.sanitizeFilename(ev, 1);
       ICS.download(content, fname);
@@ -1187,9 +1179,6 @@
         showToast("請先確認活動日期再加入合輯");
         els.startDate.focus();
         return;
-      }
-      if (els.includeTransit.checked && currentAdvice) {
-        ev.transitNote = currentAdvice.summaryText;
       }
       queue.push(ev);
       saveQueue();

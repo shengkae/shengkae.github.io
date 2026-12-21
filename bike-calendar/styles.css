@@ -414,27 +414,6 @@ code {
   color: var(--ink-muted);
 }
 
-.include-transit-toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--primary-soft);
-  border: 1px solid #b8dfd9;
-  border-radius: var(--radius-sm);
-  font-size: 0.83rem !important;
-  font-weight: 500 !important;
-  color: var(--primary-ink) !important;
-  cursor: pointer;
-  line-height: 1.45;
-}
-
-.include-transit-toggle input {
-  margin-top: 3px;
-  accent-color: var(--primary);
-  flex-shrink: 0;
-}
-
 /* Buttons */
 .btn {
   display: inline-flex;
