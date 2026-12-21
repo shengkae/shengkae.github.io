@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台科EMBA單車社｜單車揪團行事曆 · 兩鐵捷運助手</title>
+  <link rel="icon" type="image/jpeg" href="./logo.jpg" />
+  <meta name="description" content="台科EMBA單車社專屬工具：貼上 LINE、臉書或 Strava 單車揪團文字，自動解析日期、時間、集合點與路線並下載 .ics 行事曆檔；同時依 2026 年最新規定即時推薦北中南捷運、臺鐵兩鐵與高鐵最佳攜車方式。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-row">
+        <div class="brand-mark">
+          <img src="./logo.jpg" alt="台科大 EMBA 115 單車社 Logo" class="brand-logo" width="54" height="54" />
+        </div>
+        <div>
+          <h1>台科EMBA單車社｜單車揪團行事曆 · 兩鐵捷運助手</h1>
+          <p class="subtitle">貼上揪團文字立即產生 <code>.ics</code> 行事曆檔，同步分析最佳捷運、臺鐵兩鐵與高鐵攜車方案</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a href="../" class="nav-link">← 工具總覽</a>
+        <a href="#reference-table" class="nav-link">攜車規定速查表</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Short Step-by-Step User Guide -->
+    <details id="userGuide" class="card guide-card" open>
+      <summary class="guide-summary">
+        <span class="guide-summary-left">
+          <span class="guide-kicker">使用指南</span>
+          <strong>4 步驟完成單車揪團行事曆與攜車規劃</strong>
+        </span>
+        <span class="guide-toggle-hint">點擊收合／展開</span>
+      </summary>
+      <div class="guide-body">
+        <ol class="guide-steps">
+          <li>
+            <span class="gs-num">1</span>
+            <div>
+              <strong>貼上活動文字</strong>
+              <p>複製 LINE、FB 或 Strava 貼文貼入左欄，系統立即自動擷取日期（支援民國年）、時間、集合點、路線與里程。</p>
+            </div>
+          </li>
+          <li>
+            <span class="gs-num">2</span>
+            <div>
+              <strong>選出發站與車種</strong>
+              <p>在右欄下拉選單挑選「出發捷運／火車站」（依路線顏色分組、可搜尋）並設定車種，即時檢查是否可整車上車或需裝袋。</p>
+            </div>
+          </li>
+          <li>
+            <span class="gs-num">3</span>
+            <div>
+              <strong>確認欄位與提醒</strong>
+              <p>檢查集合與結束時間、平假日判定（已內建 2026–2027 國定假日），並勾選是否將攜車建議寫入行事曆備註。</p>
+            </div>
+          </li>
+          <li>
+            <span class="gs-num">4</span>
+            <div>
+              <strong>下載或一鍵分享</strong>
+              <p>點「下載 <code>.ics</code> 行事曆檔」匯入 iPhone／Google／Outlook，也能直接複製群組摘要貼回 LINE 提醒車友。</p>
+            </div>
+          </li>
+        </ol>
+        <p class="guide-tip">
+          <strong>匯入小撇步：</strong>iPhone／Mac 直接點開下載的 <code>.ics</code> 即可加入行事曆；Google 日曆（電腦版）請至右上角「設定 → 匯入及匯出」，或直接點「加入 Google 行事曆 ↗」。多日活動可點「＋ 加入多筆合輯」打包成單一檔案！
+        </p>
+      </div>
+    </details>
+
+    <div class="workspace">
+      <!-- Left Column: Paste -> Review -> Export -->
+      <div class="col-main">
+        <section class="card" aria-labelledby="paste-heading">
+          <div class="card-head">
+            <div class="step-heading">
+              <span class="step-num" aria-hidden="true">1</span>
+              <h2 id="paste-heading">貼上單車活動文字</h2>
+            </div>
+            <div class="head-actions">
+              <button type="button" id="pasteClipboardBtn" class="btn btn-ghost btn-sm">從剪貼簿貼上</button>
+              <button type="button" id="clearTextBtn" class="btn btn-ghost btn-sm">清空</button>
+            </div>
+          </div>
+
+          <textarea
+            id="rawEventInput"
+            class="paste-area"
+            rows="7"
+            spellcheck="false"
+            placeholder="直接貼上 LINE 群組、Facebook 或 Strava 揪團內容，例如：&#10;【週末晨騎】關渡→淡水→白沙灣&#10;日期：2026/12/27（日）06:30 集合 07:00 出發&#10;集合地點：關渡碼頭（捷運關渡站旁）&#10;距離：68km / 均速 25"
+            aria-label="單車活動原始文字"
+          ></textarea>
+
+          <div class="sample-bar" aria-label="快速套用範例">
+            <span class="sample-label">試試範例：</span>
+            <div id="sampleButtons" class="sample-buttons"></div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="details-heading">
+          <div class="card-head">
+            <div class="step-heading">
+              <span class="step-num" aria-hidden="true">2</span>
+              <h2 id="details-heading">確認與微調行事曆內容</h2>
+            </div>
+            <span id="parseStatus" class="status-chip status-muted">等待貼上或輸入</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field span-2">
+              <div class="label-row">
+                <label for="eventTitle">活動名稱</label>
+                <span id="tagTitle" class="auto-tag hidden">已擷取</span>
+              </div>
+              <input id="eventTitle" type="text" class="input" placeholder="例如：北海岸咖啡晨騎" />
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="startDate">開始日期</label>
+                <span id="tagDate" class="auto-tag hidden">已擷取</span>
+              </div>
+              <input id="startDate" type="date" class="input num" />
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="endDate">結束日期</label>
+                <label class="inline-check" for="allDayToggle">
+                  <input id="allDayToggle" type="checkbox" />
+                  <span>全天</span>
+                </label>
+              </div>
+              <input id="endDate" type="date" class="input num" />
+            </div>
+
+            <div class="field" id="startTimeWrap">
+              <div class="label-row">
+                <label for="startTime">集合／開始時間</label>
+                <span id="tagTime" class="auto-tag hidden">已擷取</span>
+              </div>
+              <input id="startTime" type="time" class="input num" value="07:00" />
+            </div>
+
+            <div class="field" id="endTimeWrap">
+              <div class="label-row">
+                <label for="endTime">預計結束時間</label>
+                <span id="tagEndEst" class="auto-tag warn-tag hidden">依里程估算</span>
+              </div>
+              <input id="endTime" type="time" class="input num" value="10:00" />
+            </div>
+
+            <div class="field span-2">
+              <div class="label-row">
+                <label for="eventLocation">集合地點（起點）</label>
+                <span id="tagLocation" class="auto-tag hidden">已擷取</span>
+              </div>
+              <input id="eventLocation" type="text" class="input" placeholder="例如：關渡碼頭（捷運關渡站旁）" />
+            </div>
+
+            <div class="field span-2">
+              <div class="label-row">
+                <label for="eventRoute">路線／終點／撤退站（幫助推薦回程兩鐵與捷運）</label>
+                <span id="tagRoute" class="auto-tag hidden">已擷取</span>
+              </div>
+              <input id="eventRoute" type="text" class="input" placeholder="例如：關渡碼頭 → 淡水老街 → 三芝 → 金山" />
+            </div>
+
+            <div class="field">
+              <label for="alarmSelect">出發前提醒</label>
+              <select id="alarmSelect" class="select">
+                <option value="-PT1H" selected>1 小時前提醒</option>
+                <option value="-PT30M">30 分鐘前提醒</option>
+                <option value="-PT2H">2 小時前提醒</option>
+                <option value="-PT12H">12 小時前提醒（前一晚）</option>
+                <option value="-P1D">1 天前提醒</option>
+                <option value="none">不設定提醒</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="eventUrl">相關連結（選填）</label>
+              <input id="eventUrl" type="url" class="input" placeholder="https://strava.com/..." />
+            </div>
+
+            <div class="field span-2">
+              <label for="eventDesc">活動備註（距離、爬升、主揪、裝備等）</label>
+              <textarea id="eventDesc" class="input textarea-sm" rows="4" placeholder="會一併寫入行事曆說明欄…"></textarea>
+            </div>
+
+            <div class="field span-2">
+              <label class="include-transit-toggle" for="includeTransitToggle">
+                <input id="includeTransitToggle" type="checkbox" checked />
+                <span>下載 <code>.ics</code> 時，將「最佳捷運／臺鐵攜車建議與禁運提醒」一併寫入行事曆備註</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="card export-card" aria-labelledby="export-heading">
+          <div class="card-head compact-head">
+            <div class="step-heading">
+              <span class="step-num" aria-hidden="true">3</span>
+              <h2 id="export-heading">下載行事曆與分享</h2>
+            </div>
+            <span id="filenamePreview" class="filename-hint num"></span>
+          </div>
+
+          <div class="export-actions">
+            <button type="button" id="downloadIcsBtn" class="btn btn-primary btn-lg">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+                <path d="M10 3v9.5m0 0l-3.5-3.5M10 12.5l3.5-3.5M3.5 14.5v1.2A1.8 1.8 0 005.3 17.5h9.4a1.8 1.8 0 001.8-1.8v-1.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>下載 .ics 行事曆檔</span>
+            </button>
+            <a id="googleCalLink" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
+              加入 Google 行事曆 ↗
+            </a>
+            <button type="button" id="copyLineBtn" class="btn btn-secondary">
+              複製群組摘要
+            </button>
+            <button type="button" id="addToQueueBtn" class="btn btn-ghost">
+              ＋ 加入多筆合輯
+            </button>
+          </div>
+
+          <p class="export-note">支援 Apple 行事曆（iPhone／Mac）、Google 日曆、Outlook；採標準 <code>Asia/Taipei</code> 時區與 UTF-8 中文安全折行。</p>
+
+          <details id="icsPreviewDetails" class="ics-preview-wrap">
+            <summary>檢視 .ics 原始內容（RFC 5545）</summary>
+            <pre id="icsRawPreview" class="ics-code" tabindex="0"></pre>
+          </details>
+        </section>
+
+        <!-- Saved multi-event queue (shown when non-empty) -->
+        <section id="queueCard" class="card hidden" aria-labelledby="queue-heading">
+          <div class="card-head">
+            <h2 id="queue-heading" class="sub-card-title">多筆行程合輯清單（<span id="queueCount" class="num">0</span>）</h2>
+            <div class="head-actions">
+              <button type="button" id="downloadQueueBtn" class="btn btn-primary btn-sm">下載合輯 .ics</button>
+              <button type="button" id="clearQueueBtn" class="btn btn-ghost btn-sm">清空清單</button>
+            </div>
+          </div>
+          <ul id="queueList" class="queue-list"></ul>
+        </section>
+      </div>
+
+      <!-- Right Column: Live MRT / Train Bike Advisor -->
+      <aside class="col-side" aria-label="捷運與臺鐵攜車建議">
+        <section class="card advisor-card">
+          <div class="advisor-top">
+            <div>
+              <h2 class="advisor-title">捷運／火車攜車最佳方案</h2>
+              <p class="advisor-sub">依活動日期、集合時段、車種與起訖路線即時試算</p>
+            </div>
+            <span id="overallBadge" class="status-chip status-muted">即時試算</span>
+          </div>
+
+          <div class="control-stack">
+            <div class="field station-field">
+              <div class="label-row">
+                <label id="stationPickerLabel" for="stationTrigger">出發捷運／火車站（依路線分色）</label>
+                <button type="button" id="stationClearBtn" class="mini-clear-btn hidden">清除選擇</button>
+              </div>
+              <div class="station-picker" id="stationPicker">
+                <button
+                  type="button"
+                  id="stationTrigger"
+                  class="station-trigger"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-labelledby="stationPickerLabel stationTrigger"
+                  aria-controls="stationListbox"
+                >
+                  <span id="stationTriggerContent" class="station-trigger-content">
+                    <span class="station-placeholder">自動偵測文字地點（點此指定出發站）</span>
+                  </span>
+                  <span class="station-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div id="stationMenu" class="station-menu hidden" role="dialog" aria-label="選擇出發捷運或火車站">
+                  <div class="station-search-wrap">
+                    <input
+                      type="search"
+                      id="stationSearch"
+                      class="station-search"
+                      placeholder="搜尋站名、代碼或路線（如：關渡、BL07、松山、左營）"
+                      autocomplete="off"
+                      aria-label="搜尋出發車站"
+                    />
+                  </div>
+                  <div id="stationListbox" class="station-listbox" role="listbox" aria-labelledby="stationPickerLabel"></div>
+                </div>
+              </div>
+              <div id="stationSelectedActions" class="station-selected-actions hidden">
+                <button type="button" id="applyStationToLocBtn" class="mini-link-btn">↳ 同步填入「集合地點」欄位</button>
+              </div>
+            </div>
+
+            <!-- Suggested departure time from start MRT/TRA station to arrive on time -->
+            <div id="departTimeWrap" class="depart-time-wrap hidden" aria-live="polite"></div>
+
+            <!-- Clear list of bike-usable stations right after departure station -->
+            <div id="usableStationsWrap" class="usable-stations-wrap hidden" aria-live="polite"></div>
+
+            <div class="field">
+              <label for="bikeTypeSelect">攜帶車種</label>
+              <select id="bikeTypeSelect" class="select"></select>
+              <p id="bikeTypeHint" class="field-hint"></p>
+            </div>
+
+            <div class="daytype-row">
+              <div class="daytype-pill" id="dayTypeDisplay">
+                <span class="dt-label">日期判定</span>
+                <strong id="dayTypeText">—</strong>
+              </div>
+              <select id="dayTypeOverride" class="select select-compact" aria-label="手動覆寫平假日規則">
+                <option value="auto">自動判斷平假日</option>
+                <option value="holiday">強制假日規則</option>
+                <option value="weekday">強制平日（補班）</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Nearest bike-friendly alternative stations (with distance, time & 1-click switch) -->
+          <div id="nearestAltsWrap" class="nearest-alts-wrap hidden" aria-live="polite"></div>
+
+          <!-- Simplified destination route schematic map & time estimate -->
+          <div id="routeMapWrap" class="route-map-wrap hidden" aria-live="polite"></div>
+
+          <!-- Restricted station alerts (shown after route list to avoid confusion) -->
+          <div id="alertsWrap" class="alerts-wrap hidden" aria-live="polite"></div>
+
+          <!-- Matched cycling hubs -->
+          <div id="hubsWrap" class="hubs-wrap"></div>
+
+          <!-- Per-operator status list -->
+          <div class="ops-section">
+            <h3 class="mini-heading">各系統此時段攜車評估</h3>
+            <div id="operatorResults" class="op-list"></div>
+          </div>
+
+          <p class="advisor-footnote">
+            ※ 規則依 2026 年 11 月官方公告整理（含高捷 2026/02 調價與 7 站禁運、桃捷 2026/03 全線 22 站開放、廣慈站 2026/09 開放）。跨年、連假及大型活動請出發前再向業者確認。
+          </p>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Full Taiwan Operator Quick Reference Table -->
+    <section id="reference-table" class="card ref-section" aria-labelledby="ref-heading">
+      <div class="card-head">
+        <div>
+          <h2 id="ref-heading" class="ref-title">全台捷運・臺鐵・高鐵攜車規定速查表</h2>
+          <p class="ref-sub">未裝袋整車 vs 折疊／拆輪裝攜車袋（最長邊 165 cm 與 150 cm 差別最容易踩雷！）</p>
+        </div>
+        <span class="verified-badge">2026 年 11 月查證</span>
+      </div>
+      <div class="table-scroll">
+        <table class="ref-table">
+          <thead>
+            <tr>
+              <th>交通系統</th>
+              <th>整車（未裝袋）開放時段</th>
+              <th>票價</th>
+              <th>裝攜車袋／折疊車</th>
+              <th>重點限制與提醒</th>
+            </tr>
+          </thead>
+          <tbody id="refTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>完全於瀏覽器本機運算（無需 API 金鑰、不會上傳你的貼文或行程資料）。</p>
+    <p>本工具提供之時段、票價與站點限制僅供行程規劃參考，實際搭乘請以各軌道營運機構最新公告與現場站務人員引導為準。</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./transit-data.js"></script>
+  <script src="./parser.js"></script>
+  <script src="./transit-advisor.js"></script>
+  <script src="./ics.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
