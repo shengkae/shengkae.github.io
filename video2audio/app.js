@@ -90,6 +90,47 @@ const convertError = $("convertError");
 const librarySection = $("librarySection");
 const libraryList = $("libraryList");
 const libraryCount = $("libraryCount");
+const libraryEmpty = $("libraryEmpty");
+const playAllBtn = $("playAllBtn");
+const addAudioBtn = $("addAudioBtn");
+const emptyAddAudioBtn = $("emptyAddAudioBtn");
+const loadBirthdayDemoBtn = $("loadBirthdayDemoBtn");
+const playerFileInput = $("playerFileInput");
+
+const sortControlBar = $("sortControlBar");
+const sortPillButtons = Array.from(document.querySelectorAll(".sort-pill"));
+const sortDirBtn = $("sortDirBtn");
+const sortDirIcon = $("sortDirIcon");
+const sortDirText = $("sortDirText");
+
+const playerDeck = $("playerDeck");
+const playerAvatarWrap = $("playerAvatarWrap");
+const playerStateBadge = $("playerStateBadge");
+const playerTrackIndex = $("playerTrackIndex");
+const playerTrackTitle = $("playerTrackTitle");
+const playerTrackSub = $("playerTrackSub");
+const playerSeekSlider = $("playerSeekSlider");
+const playerCurrentTime = $("playerCurrentTime");
+const playerTotalTime = $("playerTotalTime");
+const playerPrevBtn = $("playerPrevBtn");
+const playerRewBtn = $("playerRewBtn");
+const playerPlayPauseBtn = $("playerPlayPauseBtn");
+const playerPlayPauseIcon = $("playerPlayPauseIcon");
+const playerFwdBtn = $("playerFwdBtn");
+const playerNextBtn = $("playerNextBtn");
+const playerLoopBtn = $("playerLoopBtn");
+const playerLoopIcon = $("playerLoopIcon");
+const playerLoopText = $("playerLoopText");
+const playerShuffleBtn = $("playerShuffleBtn");
+const playerShuffleText = $("playerShuffleText");
+const mainMusicAudio = $("mainMusicAudio");
+
+const renameDialog = $("renameDialog");
+const renameForm = $("renameForm");
+const renameInput = $("renameInput");
+const renameExtSuffix = $("renameExtSuffix");
+const renameCancelBtn = $("renameCancelBtn");
+const heroProfileBtn = $("heroProfileBtn");
 
 // State
 let queue = []; // Array<{ id, file, name, source, objectUrl, duration }>
@@ -109,6 +150,21 @@ let identifiedMeta = { title: "", artist: "" };
 let previewAudioEl = null;
 let previewPlayingUrl = "";
 let identifyingMusic = false;
+
+// Music Player State (persisted via localStorage, matching APK v2.1.0)
+const LS_PLAYER_PREFS = "video2audio-player-prefs-v1";
+const ZH_COLLATOR =
+  typeof Intl !== "undefined" && Intl.Collator
+    ? new Intl.Collator("zh-Hant-TW", { numeric: true, sensitivity: "base" })
+    : null;
+let playerSortField = "date"; // "date" | "name" | "duration"
+let playerSortAscending = false; // default: newest first
+let playerLoopMode = "repeat_all"; // "repeat_all" | "repeat_one" | "off"
+let playerShuffleEnabled = false;
+let activeTrackId = null;
+let isMusicPlaying = false;
+let isSeekingPlayer = false;
+let renameTargetTrackId = null;
 
 // ==========================================================================
 // 1. 80th Birthday Countdown (Dec. 5th) & Celebratory Rose-Gold Petal Animation
@@ -217,6 +273,21 @@ celebrateBtn.addEventListener("click", () => {
   setTimeout(() => {
     celebrateBtn.textContent = prev;
   }, 2600);
+});
+
+if (heroProfileBtn) {
+  heroProfileBtn.addEventListener("click", () => {
+    launchCelebration(65);
+  });
+}
+
+window.addEventListener("resize", () => {
+  if (!celebrationCanvas || !animFrameId) return;
+  const ctx = celebrationCanvas.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  celebrationCanvas.width = window.innerWidth * dpr;
+  celebrationCanvas.height = window.innerHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 });
 
 // ==========================================================================
@@ -1233,21 +1304,26 @@ convertBtn.addEventListener("click", async () => {
 
       const finalName = `${baseName}.${result.ext}`;
       const audioUrl = URL.createObjectURL(result.blob);
-      extractedTracks.unshift({
+      const newTrack = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         filename: finalName,
         blob: result.blob,
         url: audioUrl,
         size: result.blob.size,
         note: result.note,
-        duration: result.duration,
-      });
+        duration: result.duration || 0,
+        addedAt: Date.now() + i,
+      };
+      extractedTracks.unshift(newTrack);
+      if (!activeTrackId) {
+        selectTrackInPlayer(newTrack.id, false);
+      }
       successCount++;
       renderLibrary();
     }
 
     if (successCount > 0) {
-      setProgress("🎉 擷取完成！", 100, `已完成 ${successCount} 個音訊檔案，請在下方立即試聽或下載！`);
+      setProgress("🎉 擷取完成！", 100, `已完成 ${successCount} 個音訊檔案，請在下方播放器立即試聽、循環排序或下載！`);
       launchCelebration(45);
       librarySection.scrollIntoView({ behavior: "smooth", block: "nearest" });
       setTimeout(hideProgress, 3500);
@@ -1275,73 +1351,819 @@ cancelBtn.addEventListener("click", () => {
   setBusy(false);
 });
 
-function renderLibrary() {
-  if (!extractedTracks.length) {
-    librarySection.classList.add("hidden");
+// ==========================================================================
+// 9B. Enhanced Elder-Friendly MP3 Music Player (1:1 Parity with APK v2.1.0)
+//     Loop (All / One / Off) · Shuffle · Sorting (Date / Name / Duration)
+//     Prev / -10s / Play-Pause / +10s / Next · Local MP3 Loader · Rename
+// ==========================================================================
+function compareStringsZh(a, b) {
+  const sa = String(a || "");
+  const sb = String(b || "");
+  if (ZH_COLLATOR) return ZH_COLLATOR.compare(sa, sb);
+  return sa.localeCompare(sb, "zh-Hant-TW", { numeric: true, sensitivity: "base" });
+}
+
+function getExtensionWithDot(filename) {
+  const m = String(filename || "").match(/(\.[A-Za-z0-9]{1,6})$/);
+  return m ? m[1] : ".mp3";
+}
+
+function sortPlaylistTracks(items, field, ascending) {
+  const copy = [...items];
+  copy.sort((a, b) => {
+    let cmp = 0;
+    if (field === "name") {
+      cmp = compareStringsZh(stripExt(a.filename), stripExt(b.filename));
+    } else if (field === "duration") {
+      cmp = (Number(a.duration) || 0) - (Number(b.duration) || 0);
+      if (cmp === 0) cmp = compareStringsZh(a.filename, b.filename);
+    } else {
+      cmp = (Number(a.addedAt) || 0) - (Number(b.addedAt) || 0);
+      if (cmp === 0) cmp = compareStringsZh(a.filename, b.filename);
+    }
+    return ascending ? cmp : -cmp;
+  });
+  return copy;
+}
+
+function getSortedTracks() {
+  return sortPlaylistTracks(extractedTracks, playerSortField, playerSortAscending);
+}
+
+function nextIndexOnTrackEnd(currentIndex, listSize, loopMode, shuffle) {
+  if (listSize <= 0 || currentIndex < 0) return null;
+  if (loopMode === "repeat_one") return currentIndex;
+  if (shuffle && listSize > 1) {
+    let candidate = Math.floor(Math.random() * listSize);
+    if (candidate === currentIndex) candidate = (currentIndex + 1) % listSize;
+    return candidate;
+  }
+  const next = currentIndex + 1;
+  if (next < listSize) return next;
+  if (loopMode === "repeat_all") return 0;
+  return null;
+}
+
+function stepIndexManual(currentIndex, listSize, delta, loopMode) {
+  if (listSize <= 0) return null;
+  if (currentIndex < 0) return 0;
+  const raw = currentIndex + delta;
+  if (raw >= 0 && raw < listSize) return raw;
+  if (loopMode === "repeat_all" || loopMode === "repeat_one") {
+    return ((raw % listSize) + listSize) % listSize;
+  }
+  return raw < 0 ? 0 : listSize - 1;
+}
+
+function loadPlayerPrefs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS_PLAYER_PREFS) || "{}");
+    if (["date", "name", "duration"].includes(saved.sortField)) {
+      playerSortField = saved.sortField;
+    }
+    if (typeof saved.sortAscending === "boolean") {
+      playerSortAscending = saved.sortAscending;
+    }
+    if (["repeat_all", "repeat_one", "off"].includes(saved.loopMode)) {
+      playerLoopMode = saved.loopMode;
+    }
+    if (typeof saved.shuffleEnabled === "boolean") {
+      playerShuffleEnabled = saved.shuffleEnabled;
+    }
+  } catch {}
+}
+
+function savePlayerPrefs() {
+  try {
+    localStorage.setItem(
+      LS_PLAYER_PREFS,
+      JSON.stringify({
+        sortField: playerSortField,
+        sortAscending: playerSortAscending,
+        loopMode: playerLoopMode,
+        shuffleEnabled: playerShuffleEnabled,
+      })
+    );
+  } catch {}
+}
+
+function pauseMainMusicPlayer() {
+  if (mainMusicAudio && !mainMusicAudio.paused) {
+    try {
+      mainMusicAudio.pause();
+    } catch {}
+  }
+}
+
+function updateSortControlsUI() {
+  sortPillButtons.forEach((btn) => {
+    const isSel = btn.dataset.sort === playerSortField;
+    btn.classList.toggle("active", isSel);
+    btn.setAttribute("aria-pressed", String(isSel));
+  });
+  if (sortDirIcon) {
+    sortDirIcon.textContent = playerSortAscending ? "↑" : "↓";
+  }
+  if (sortDirText) {
+    if (playerSortField === "name") {
+      sortDirText.textContent = playerSortAscending ? "A→Z" : "Z→A";
+    } else if (playerSortField === "duration") {
+      sortDirText.textContent = playerSortAscending ? "短到長" : "長到短";
+    } else {
+      sortDirText.textContent = playerSortAscending ? "舊到新" : "新到舊";
+    }
+  }
+}
+
+const SVG_ICON_PLAY_MAIN =
+  '<svg viewBox="0 0 24 24" fill="currentColor" width="34" height="34"><path d="M8 5v14l11-7z"/></svg>';
+const SVG_ICON_PAUSE_MAIN =
+  '<svg viewBox="0 0 24 24" fill="currentColor" width="34" height="34"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+const SVG_ICON_PLAY_CARD =
+  '<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M8 5v14l11-7z"/></svg>';
+const SVG_ICON_PAUSE_CARD =
+  '<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+const SVG_ICON_REPEAT_ALL =
+  '<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>';
+const SVG_ICON_REPEAT_ONE =
+  '<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z"/></svg>';
+const SVG_ICON_REPEAT_OFF =
+  '<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M22 12l-4-4v3H3v2h15v3z"/></svg>';
+
+function updatePlayerModeButtonsUI() {
+  if (playerLoopBtn && playerLoopIcon && playerLoopText) {
+    const loopActive = playerLoopMode !== "off";
+    playerLoopBtn.classList.toggle("active", loopActive);
+    if (playerLoopMode === "repeat_all") {
+      playerLoopIcon.innerHTML = SVG_ICON_REPEAT_ALL;
+      playerLoopText.textContent = "全部循環";
+    } else if (playerLoopMode === "repeat_one") {
+      playerLoopIcon.innerHTML = SVG_ICON_REPEAT_ONE;
+      playerLoopText.textContent = "單曲循環";
+    } else {
+      playerLoopIcon.innerHTML = SVG_ICON_REPEAT_OFF;
+      playerLoopText.textContent = "播完停止";
+    }
+  }
+  if (playerShuffleBtn && playerShuffleText) {
+    playerShuffleBtn.classList.toggle("active", playerShuffleEnabled);
+    playerShuffleText.textContent = playerShuffleEnabled ? "隨機播放：開" : "隨機播放：關";
+  }
+}
+
+function updateMediaSessionMetadata(track) {
+  if (typeof navigator === "undefined" || !("mediaSession" in navigator) || !track) return;
+  try {
+    const artworkUrl = new URL("./amy-profile.jpg", window.location.href).href;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: stripExt(track.filename),
+      artist: "给妈妈 Amy Chung 的 80 岁生日礼物",
+      album: "我的 MP3 音樂播放器",
+      artwork: [
+        { src: artworkUrl, sizes: "640x640", type: "image/jpeg" },
+      ],
+    });
+  } catch {}
+}
+
+function updatePlayerDeckUI() {
+  const sorted = getSortedTracks();
+  const idx = sorted.findIndex((t) => t.id === activeTrackId);
+  const track = idx >= 0 ? sorted[idx] : null;
+
+  if (!track) {
+    if (playerDeck) playerDeck.classList.add("hidden");
+    if (playAllBtn) playAllBtn.classList.toggle("hidden", sorted.length === 0);
     return;
   }
-  librarySection.classList.remove("hidden");
-  libraryCount.textContent = `共 ${extractedTracks.length} 首已擷取音訊`;
+
+  if (playerDeck) playerDeck.classList.remove("hidden");
+  if (playAllBtn) playAllBtn.classList.add("hidden");
+
+  if (playerTrackTitle) playerTrackTitle.textContent = stripExt(track.filename);
+  if (playerTrackIndex) playerTrackIndex.textContent = `第 ${idx + 1} / ${sorted.length} 首`;
+  if (playerTrackSub) {
+    const parts = [track.note, fmtBytes(track.size)].filter(Boolean);
+    playerTrackSub.textContent = parts.join(" · ");
+  }
+  if (playerStateBadge) {
+    playerStateBadge.textContent = isMusicPlaying ? "♪ 正在播放" : "♪ 已暫停・點中間大按鈕播放";
+  }
+  if (playerAvatarWrap) {
+    playerAvatarWrap.classList.toggle("is-playing", isMusicPlaying);
+  }
+  if (playerPlayPauseIcon && playerPlayPauseBtn) {
+    playerPlayPauseIcon.innerHTML = isMusicPlaying ? SVG_ICON_PAUSE_MAIN : SVG_ICON_PLAY_MAIN;
+    playerPlayPauseBtn.setAttribute("aria-label", isMusicPlaying ? "暫停" : "播放");
+  }
+
+  const audioDur = mainMusicAudio && isFinite(mainMusicAudio.duration) && mainMusicAudio.duration > 0
+    ? mainMusicAudio.duration
+    : (track.duration || 0);
+  const curPos = mainMusicAudio && isFinite(mainMusicAudio.currentTime) ? mainMusicAudio.currentTime : 0;
+
+  if (playerSeekSlider && !isSeekingPlayer) {
+    playerSeekSlider.max = String(Math.max(1, audioDur));
+    playerSeekSlider.value = String(Math.min(curPos, Math.max(1, audioDur)));
+  }
+  if (playerCurrentTime && !isSeekingPlayer) {
+    playerCurrentTime.textContent = fmtTimeShort(curPos);
+  }
+  if (playerTotalTime) {
+    playerTotalTime.textContent = fmtTimeShort(audioDur);
+  }
+
+  updatePlayerModeButtonsUI();
+
+  // Sync active state & play icon on visible track cards without full DOM thrash
+  if (libraryList) {
+    libraryList.querySelectorAll(".audio-card").forEach((card) => {
+      const id = card.dataset.trackId;
+      const isAct = id === activeTrackId;
+      card.classList.toggle("is-active", isAct);
+      const btn = card.querySelector(".track-play-btn");
+      if (btn) {
+        const playingThis = isAct && isMusicPlaying;
+        btn.innerHTML = playingThis ? SVG_ICON_PAUSE_CARD : SVG_ICON_PLAY_CARD;
+        btn.setAttribute("aria-label", playingThis ? "暫停此曲" : "播放此曲");
+      }
+      const pill = card.querySelector(".track-status-pill");
+      if (pill) {
+        if (isAct && isMusicPlaying) {
+          pill.className = "pill pill-ruby track-status-pill";
+          pill.textContent = "♪ 正在播放";
+        } else if (isAct) {
+          pill.className = "pill pill-gold track-status-pill";
+          pill.textContent = "已選取";
+        } else {
+          pill.className = "pill pill-jade track-status-pill";
+          pill.textContent = "✓ 可播放";
+        }
+      }
+    });
+  }
+}
+
+function selectTrackInPlayer(trackId, autoPlay = true) {
+  const track = extractedTracks.find((t) => t.id === trackId);
+  if (!track || !mainMusicAudio) return;
+
+  if (autoPlay) {
+    stopTrimPreview();
+    stopPreviewAudio();
+    if (videoPreview && !videoPreview.paused) videoPreview.pause();
+  }
+
+  const changed = activeTrackId !== track.id || mainMusicAudio.getAttribute("data-track-id") !== track.id;
+  activeTrackId = track.id;
+
+  if (changed) {
+    mainMusicAudio.src = track.url;
+    mainMusicAudio.setAttribute("data-track-id", track.id);
+    mainMusicAudio.currentTime = 0;
+    mainMusicAudio.load();
+  }
+
+  updateMediaSessionMetadata(track);
+
+  if (autoPlay) {
+    mainMusicAudio.play().catch(() => {
+      isMusicPlaying = false;
+      updatePlayerDeckUI();
+    });
+  } else {
+    isMusicPlaying = false;
+  }
+  updatePlayerDeckUI();
+}
+
+function toggleTrackPlay(trackId) {
+  if (!mainMusicAudio) return;
+  if (activeTrackId === trackId) {
+    if (!mainMusicAudio.paused) {
+      mainMusicAudio.pause();
+    } else {
+      stopTrimPreview();
+      stopPreviewAudio();
+      if (videoPreview && !videoPreview.paused) videoPreview.pause();
+      if (mainMusicAudio.ended) mainMusicAudio.currentTime = 0;
+      mainMusicAudio.play().catch(() => {});
+    }
+  } else {
+    selectTrackInPlayer(trackId, true);
+  }
+}
+
+function stepMusicTrack(delta) {
+  const sorted = getSortedTracks();
+  if (!sorted.length) return;
+  const curIdx = sorted.findIndex((t) => t.id === activeTrackId);
+  const nextIdx = stepIndexManual(curIdx, sorted.length, delta, playerLoopMode);
+  if (nextIdx === null || !sorted[nextIdx]) return;
+  selectTrackInPlayer(sorted[nextIdx].id, true);
+}
+
+function seekMusicRelative(deltaSec) {
+  if (!mainMusicAudio || !activeTrackId) return;
+  const track = extractedTracks.find((t) => t.id === activeTrackId);
+  const maxDur =
+    isFinite(mainMusicAudio.duration) && mainMusicAudio.duration > 0
+      ? mainMusicAudio.duration
+      : (track && track.duration) || 0;
+  const target = Math.max(0, Math.min(maxDur || Infinity, (mainMusicAudio.currentTime || 0) + deltaSec));
+  mainMusicAudio.currentTime = target;
+  updatePlayerDeckUI();
+}
+
+function selectSortField(field) {
+  if (playerSortField === field) {
+    playerSortAscending = !playerSortAscending;
+  } else {
+    playerSortField = field;
+    playerSortAscending = field === "name"; // Name defaults A->Z; Date & Duration default Desc
+  }
+  savePlayerPrefs();
+  renderLibrary();
+}
+
+function toggleSortDirection() {
+  playerSortAscending = !playerSortAscending;
+  savePlayerPrefs();
+  renderLibrary();
+}
+
+function cycleLoopMode() {
+  if (playerLoopMode === "repeat_all") playerLoopMode = "repeat_one";
+  else if (playerLoopMode === "repeat_one") playerLoopMode = "off";
+  else playerLoopMode = "repeat_all";
+  savePlayerPrefs();
+  updatePlayerModeButtonsUI();
+}
+
+function toggleShuffleMode() {
+  playerShuffleEnabled = !playerShuffleEnabled;
+  savePlayerPrefs();
+  updatePlayerModeButtonsUI();
+}
+
+function probeTrackDuration(track) {
+  const probe = new Audio();
+  probe.preload = "metadata";
+  const cleanup = () => {
+    probe.removeAttribute("src");
+    probe.load();
+  };
+  probe.addEventListener("loadedmetadata", () => {
+    if (isFinite(probe.duration) && probe.duration > 0) {
+      track.duration = probe.duration;
+      renderLibrary();
+    }
+    cleanup();
+  });
+  probe.addEventListener("error", cleanup);
+  probe.src = track.url;
+}
+
+function addLocalAudioFilesToLibrary(fileList) {
+  const files = Array.from(fileList || []).filter((f) => {
+    if (!f || f.size <= 0) return false;
+    if (f.type && f.type.startsWith("audio/")) return true;
+    return /\.(mp3|m4a|wav|ogg|aac|flac|opus|webm|mp4)$/i.test(f.name || "");
+  });
+  if (!files.length) return;
+
+  let firstNewId = null;
+  const now = Date.now();
+  files.forEach((file, idx) => {
+    const id = `${now}_${idx}_${Math.random().toString(36).slice(2, 7)}`;
+    const url = URL.createObjectURL(file);
+    const extLabel = getExtensionWithDot(file.name).replace(".", "").toUpperCase();
+    const track = {
+      id,
+      filename: file.name || `我的音樂_${idx + 1}.mp3`,
+      blob: file,
+      url,
+      size: file.size,
+      note: `本機 ${extLabel} 音訊`,
+      duration: 0,
+      addedAt: file.lastModified || now + idx,
+    };
+    extractedTracks.unshift(track);
+    if (!firstNewId) firstNewId = id;
+    probeTrackDuration(track);
+  });
+
+  renderLibrary();
+  if (firstNewId && !activeTrackId) {
+    selectTrackInPlayer(firstNewId, true);
+  }
+}
+
+async function loadBirthdayDemoTrack() {
+  const existing = extractedTracks.find((t) => t.isBirthdayDemo);
+  if (existing) {
+    selectTrackInPlayer(existing.id, true);
+    return;
+  }
+  if (loadBirthdayDemoBtn) {
+    loadBirthdayDemoBtn.disabled = true;
+    loadBirthdayDemoBtn.textContent = "載入中…";
+  }
+  try {
+    const res = await fetch("./happy-birthday-sample.mp4");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const track = {
+      id: `demo_${Date.now()}`,
+      filename: "祝媽媽 Amy Chung 80 歲生日快樂（賀曲範例）.mp4",
+      blob,
+      url,
+      size: blob.size,
+      note: "🎂 80歲生日專屬範例",
+      duration: 0,
+      addedAt: Date.now(),
+      isBirthdayDemo: true,
+    };
+    extractedTracks.unshift(track);
+    probeTrackDuration(track);
+    renderLibrary();
+    selectTrackInPlayer(track.id, true);
+    launchCelebration(40);
+  } catch {
+    if (loadBirthdayDemoBtn) loadBirthdayDemoBtn.textContent = "載入失敗，請改選本機 MP3";
+  } finally {
+    if (loadBirthdayDemoBtn) {
+      loadBirthdayDemoBtn.disabled = false;
+      if (loadBirthdayDemoBtn.textContent === "載入中…") {
+        loadBirthdayDemoBtn.textContent = "🎂 載入生日賀曲試聽";
+      }
+    }
+  }
+}
+
+function openRenameTrackDialog(track) {
+  if (!track) return;
+  const ext = getExtensionWithDot(track.filename);
+  const stem = stripExt(track.filename);
+
+  if (renameDialog && typeof renameDialog.showModal === "function") {
+    renameTargetTrackId = track.id;
+    if (renameInput) renameInput.value = stem;
+    if (renameExtSuffix) renameExtSuffix.textContent = ext;
+    renameDialog.showModal();
+    setTimeout(() => {
+      if (renameInput) {
+        renameInput.focus();
+        renameInput.select();
+      }
+    }, 40);
+  } else {
+    const entered = window.prompt("修改歌曲名稱：", stem);
+    if (entered && entered.trim()) {
+      applyRenameTrack(track.id, entered.trim());
+    }
+  }
+}
+
+function applyRenameTrack(trackId, newStem) {
+  const track = extractedTracks.find((t) => t.id === trackId);
+  if (!track) return;
+  const cleaned = sanitizeFilename(newStem);
+  if (!cleaned) return;
+  const ext = getExtensionWithDot(track.filename);
+  track.filename = `${cleaned}${ext}`;
+  if (activeTrackId === track.id) {
+    updateMediaSessionMetadata(track);
+  }
+  renderLibrary();
+}
+
+function removeTrackFromLibrary(trackId) {
+  const target = extractedTracks.find((t) => t.id === trackId);
+  if (!target) return;
+  if (activeTrackId === trackId) {
+    pauseMainMusicPlayer();
+    if (mainMusicAudio) {
+      mainMusicAudio.removeAttribute("src");
+      mainMusicAudio.removeAttribute("data-track-id");
+      mainMusicAudio.load();
+    }
+    activeTrackId = null;
+    isMusicPlaying = false;
+  }
+  if (target.url) {
+    try {
+      URL.revokeObjectURL(target.url);
+    } catch {}
+  }
+  extractedTracks = extractedTracks.filter((t) => t.id !== trackId);
+  renderLibrary();
+}
+
+function renderLibrary() {
+  const sorted = getSortedTracks();
+  const count = sorted.length;
+
+  if (libraryCount) {
+    libraryCount.textContent = `共 ${count} 首音樂`;
+  }
+  if (sortControlBar) {
+    sortControlBar.classList.toggle("hidden", count === 0);
+  }
+  if (libraryEmpty) {
+    libraryEmpty.classList.toggle("hidden", count > 0);
+  }
+  updateSortControlsUI();
+  updatePlayerModeButtonsUI();
+
+  if (!libraryList) return;
   libraryList.innerHTML = "";
+
+  if (!count) {
+    activeTrackId = null;
+    isMusicPlaying = false;
+    updatePlayerDeckUI();
+    return;
+  }
 
   const canShareFiles =
     typeof navigator !== "undefined" &&
     typeof navigator.share === "function" &&
     typeof navigator.canShare === "function";
 
-  extractedTracks.forEach((track) => {
-    const card = document.createElement("article");
-    card.className = "audio-card";
+  sorted.forEach((track, idx) => {
+    const isAct = activeTrackId === track.id;
+    const playingThis = isAct && isMusicPlaying;
 
-    const durText = track.duration > 0 ? `片長 ${fmtTimeShort(track.duration)} · ` : "";
+    const card = document.createElement("article");
+    card.className = "audio-card" + (isAct ? " is-active" : "");
+    card.dataset.trackId = track.id;
+
+    const durText = track.duration > 0 ? `${fmtTimeShort(track.duration)} · ` : "";
+    const statusPillClass = playingThis
+      ? "pill pill-ruby track-status-pill"
+      : isAct
+        ? "pill pill-gold track-status-pill"
+        : "pill pill-jade track-status-pill";
+    const statusPillText = playingThis ? "♪ 正在播放" : isAct ? "已選取" : "✓ 可播放";
+
     card.innerHTML = `
-      <div class="audio-card-top">
-        <div>
-          <h3 class="audio-title">🎵 ${escapeHtml(track.filename)}</h3>
-          <div class="audio-meta">${escapeHtml(track.note)} · ${durText}${fmtBytes(track.size)}</div>
+      <div class="audio-card-row">
+        <button type="button" class="track-play-btn" aria-label="${playingThis ? "暫停此曲" : "播放此曲"}">${playingThis ? SVG_ICON_PAUSE_CARD : SVG_ICON_PLAY_CARD}</button>
+        <div class="audio-card-info">
+          <div class="audio-card-head">
+            <h3 class="audio-title">${idx + 1}. ${escapeHtml(stripExt(track.filename))}</h3>
+            <span class="${statusPillClass}">${statusPillText}</span>
+          </div>
+          <div class="audio-meta">${durText}${fmtBytes(track.size)} · ${escapeHtml(track.note || "MP3 音訊")}</div>
         </div>
-        <span class="pill pill-jade">✓ 已完成</span>
       </div>
-      <audio controls preload="metadata" src="${track.url}"></audio>
       <div class="audio-actions">
+        <button type="button" class="btn btn-outline btn-sm btn-rename-track">✏️ 更名</button>
         <a class="btn btn-ruby btn-sm" href="${track.url}" download="${escapeHtml(track.filename)}">⬇️ 下載音訊</a>
       </div>
     `;
 
+    const playBtn = card.querySelector(".track-play-btn");
+    if (playBtn) {
+      playBtn.addEventListener("click", () => toggleTrackPlay(track.id));
+    }
+
+    const renameBtn = card.querySelector(".btn-rename-track");
+    if (renameBtn) {
+      renameBtn.addEventListener("click", () => openRenameTrackDialog(track));
+    }
+
     const actions = card.querySelector(".audio-actions");
-    if (canShareFiles) {
-      const shareFile = new File([track.blob], track.filename, { type: track.blob.type });
-      if (navigator.canShare({ files: [shareFile] })) {
-        const shareBtn = document.createElement("button");
-        shareBtn.type = "button";
-        shareBtn.className = "btn btn-gold btn-sm";
-        shareBtn.textContent = "📤 分享音訊";
-        shareBtn.addEventListener("click", async () => {
-          try {
-            await navigator.share({
-              title: track.filename,
-              text: "來自「给妈妈Amy Chung的生日礼物」擷取的音訊",
-              files: [shareFile],
-            });
-          } catch {}
+    if (canShareFiles && track.blob) {
+      try {
+        const shareFile = new File([track.blob], track.filename, {
+          type: track.blob.type || "audio/mpeg",
         });
-        actions.appendChild(shareBtn);
-      }
+        if (navigator.canShare({ files: [shareFile] })) {
+          const shareBtn = document.createElement("button");
+          shareBtn.type = "button";
+          shareBtn.className = "btn btn-gold btn-sm";
+          shareBtn.textContent = "📤 分享音訊";
+          shareBtn.addEventListener("click", async () => {
+            try {
+              await navigator.share({
+                title: track.filename,
+                text: "來自「给妈妈Amy Chung的生日礼物」的音樂",
+                files: [shareFile],
+              });
+            } catch {}
+          });
+          actions.appendChild(shareBtn);
+        }
+      } catch {}
     }
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "btn btn-outline btn-sm";
     delBtn.textContent = "移除";
-    delBtn.addEventListener("click", () => {
-      URL.revokeObjectURL(track.url);
-      extractedTracks = extractedTracks.filter((t) => t.id !== track.id);
-      renderLibrary();
-    });
+    delBtn.addEventListener("click", () => removeTrackFromLibrary(track.id));
     actions.appendChild(delBtn);
 
     libraryList.appendChild(card);
   });
+
+  updatePlayerDeckUI();
+}
+
+function initMusicPlayer() {
+  loadPlayerPrefs();
+  updateSortControlsUI();
+  updatePlayerModeButtonsUI();
+
+  sortPillButtons.forEach((btn) => {
+    btn.addEventListener("click", () => selectSortField(btn.dataset.sort));
+  });
+  if (sortDirBtn) sortDirBtn.addEventListener("click", toggleSortDirection);
+
+  if (playAllBtn) {
+    playAllBtn.addEventListener("click", () => {
+      const sorted = getSortedTracks();
+      if (sorted.length) selectTrackInPlayer(sorted[0].id, true);
+    });
+  }
+  if (addAudioBtn && playerFileInput) {
+    addAudioBtn.addEventListener("click", () => playerFileInput.click());
+  }
+  if (emptyAddAudioBtn && playerFileInput) {
+    emptyAddAudioBtn.addEventListener("click", () => playerFileInput.click());
+  }
+  if (loadBirthdayDemoBtn) {
+    loadBirthdayDemoBtn.addEventListener("click", loadBirthdayDemoTrack);
+  }
+  if (playerFileInput) {
+    playerFileInput.addEventListener("change", () => {
+      if (playerFileInput.files && playerFileInput.files.length) {
+        addLocalAudioFilesToLibrary(playerFileInput.files);
+        playerFileInput.value = "";
+      }
+    });
+  }
+
+  // Drag & Drop local MP3s directly onto the music player panel
+  if (librarySection) {
+    ["dragenter", "dragover"].forEach((ev) => {
+      librarySection.addEventListener(ev, (e) => {
+        e.preventDefault();
+        librarySection.classList.add("drag-over");
+      });
+    });
+    ["dragleave", "drop"].forEach((ev) => {
+      librarySection.addEventListener(ev, (e) => {
+        e.preventDefault();
+        librarySection.classList.remove("drag-over");
+      });
+    });
+    librarySection.addEventListener("drop", (e) => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        addLocalAudioFilesToLibrary(e.dataTransfer.files);
+      }
+    });
+  }
+
+  // Transport controls
+  if (playerPlayPauseBtn) {
+    playerPlayPauseBtn.addEventListener("click", () => {
+      if (activeTrackId) {
+        toggleTrackPlay(activeTrackId);
+      } else {
+        const sorted = getSortedTracks();
+        if (sorted.length) selectTrackInPlayer(sorted[0].id, true);
+      }
+    });
+  }
+  if (playerPrevBtn) playerPrevBtn.addEventListener("click", () => stepMusicTrack(-1));
+  if (playerNextBtn) playerNextBtn.addEventListener("click", () => stepMusicTrack(1));
+  if (playerRewBtn) playerRewBtn.addEventListener("click", () => seekMusicRelative(-10));
+  if (playerFwdBtn) playerFwdBtn.addEventListener("click", () => seekMusicRelative(10));
+  if (playerLoopBtn) playerLoopBtn.addEventListener("click", cycleLoopMode);
+  if (playerShuffleBtn) playerShuffleBtn.addEventListener("click", toggleShuffleMode);
+
+  // Seek slider interactions
+  if (playerSeekSlider && mainMusicAudio) {
+    const startSeek = () => {
+      isSeekingPlayer = true;
+    };
+    const commitSeek = () => {
+      const val = parseFloat(playerSeekSlider.value);
+      if (isFinite(val)) {
+        mainMusicAudio.currentTime = val;
+      }
+      isSeekingPlayer = false;
+      updatePlayerDeckUI();
+    };
+    playerSeekSlider.addEventListener("pointerdown", startSeek);
+    playerSeekSlider.addEventListener("mousedown", startSeek);
+    playerSeekSlider.addEventListener("touchstart", startSeek, { passive: true });
+    playerSeekSlider.addEventListener("input", () => {
+      const val = parseFloat(playerSeekSlider.value);
+      if (playerCurrentTime && isFinite(val)) {
+        playerCurrentTime.textContent = fmtTimeShort(val);
+      }
+    });
+    playerSeekSlider.addEventListener("change", commitSeek);
+    playerSeekSlider.addEventListener("pointerup", commitSeek);
+  }
+
+  // Unified HTMLAudioElement events
+  if (mainMusicAudio) {
+    mainMusicAudio.addEventListener("play", () => {
+      isMusicPlaying = true;
+      updatePlayerDeckUI();
+    });
+    mainMusicAudio.addEventListener("pause", () => {
+      isMusicPlaying = false;
+      updatePlayerDeckUI();
+    });
+    const syncDuration = () => {
+      if (isFinite(mainMusicAudio.duration) && mainMusicAudio.duration > 0) {
+        const track = extractedTracks.find((t) => t.id === activeTrackId);
+        if (track && (!track.duration || Math.abs(track.duration - mainMusicAudio.duration) > 0.5)) {
+          track.duration = mainMusicAudio.duration;
+          renderLibrary();
+          return;
+        }
+      }
+      updatePlayerDeckUI();
+    };
+    mainMusicAudio.addEventListener("loadedmetadata", syncDuration);
+    mainMusicAudio.addEventListener("durationchange", syncDuration);
+    mainMusicAudio.addEventListener("timeupdate", () => {
+      if (isSeekingPlayer) return;
+      const cur = mainMusicAudio.currentTime || 0;
+      const dur = isFinite(mainMusicAudio.duration) && mainMusicAudio.duration > 0 ? mainMusicAudio.duration : 0;
+      if (playerSeekSlider && dur > 0) {
+        playerSeekSlider.max = String(dur);
+        playerSeekSlider.value = String(Math.min(cur, dur));
+      }
+      if (playerCurrentTime) playerCurrentTime.textContent = fmtTimeShort(cur);
+      if (playerTotalTime && dur > 0) playerTotalTime.textContent = fmtTimeShort(dur);
+    });
+    mainMusicAudio.addEventListener("ended", () => {
+      const sorted = getSortedTracks();
+      const curIdx = sorted.findIndex((t) => t.id === activeTrackId);
+      const nextIdx = nextIndexOnTrackEnd(curIdx, sorted.length, playerLoopMode, playerShuffleEnabled);
+      if (nextIdx !== null && sorted[nextIdx]) {
+        if (nextIdx === curIdx) {
+          mainMusicAudio.currentTime = 0;
+          mainMusicAudio.play().catch(() => {});
+        } else {
+          selectTrackInPlayer(sorted[nextIdx].id, true);
+        }
+      } else {
+        isMusicPlaying = false;
+        mainMusicAudio.currentTime = 0;
+        updatePlayerDeckUI();
+      }
+    });
+  }
+
+  // Media Session controls (lock screen & Bluetooth headset integration)
+  if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler("play", () => {
+        if (activeTrackId) toggleTrackPlay(activeTrackId);
+      });
+      navigator.mediaSession.setActionHandler("pause", () => pauseMainMusicPlayer());
+      navigator.mediaSession.setActionHandler("previoustrack", () => stepMusicTrack(-1));
+      navigator.mediaSession.setActionHandler("nexttrack", () => stepMusicTrack(1));
+      navigator.mediaSession.setActionHandler("seekbackward", () => seekMusicRelative(-10));
+      navigator.mediaSession.setActionHandler("seekforward", () => seekMusicRelative(10));
+    } catch {}
+  }
+
+  // Rename Dialog handlers
+  if (renameCancelBtn && renameDialog) {
+    renameCancelBtn.addEventListener("click", () => {
+      renameTargetTrackId = null;
+      renameDialog.close();
+    });
+  }
+  if (renameForm && renameDialog) {
+    renameForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = renameInput ? renameInput.value.trim() : "";
+      if (renameTargetTrackId && val) {
+        applyRenameTrack(renameTargetTrackId, val);
+      }
+      renameTargetTrackId = null;
+      renameDialog.close();
+    });
+  }
+
+  // Prevent overlap when studio video preview plays
+  if (videoPreview) {
+    videoPreview.addEventListener("play", () => pauseMainMusicPlayer());
+  }
+
+  renderLibrary();
 }
 
 // ==========================================================================
@@ -1408,6 +2230,7 @@ function togglePreviewSong(url, btn) {
     return;
   }
   stopPreviewAudio();
+  pauseMainMusicPlayer();
   previewAudioEl = new Audio(url);
   previewPlayingUrl = url;
   btn.textContent = "⏹ 停止";
@@ -2447,3 +3270,4 @@ if (coverDropZone) {
 loadSmartKeys();
 loadSavedCoverPhoto();
 initBirthdayCountdown();
+initMusicPlayer();
