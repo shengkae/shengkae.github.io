@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="给妈妈 Amy Chung 的 80 岁生日礼物（12月5日八秩華誕）— 影片轉 MP3：擷取音訊網頁版（支援上傳影片檔案與貼上影片連結、智慧辨識曲名推薦中文檔名）及同步主題 Android 離線 App 下載。" />
+<meta name="description" content="给妈妈 Amy Chung 的 80 岁生日礼物（12月5日八秩華誕）— 影片轉 MP3：擷取音訊網頁版（支援上傳影片檔案與貼上影片連結、智慧辨識曲名推薦中文檔名、升級版循環／隨機／排序音樂播放器）及同步主題 Android 離線 App 下載。" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://*.mzstatic.com; media-src 'self' blob: data: https: http:; connect-src 'self' blob: data: https: http:; object-src 'none'; base-uri 'self';" />
 <title>给妈妈 Amy Chung 的 80 岁生日礼物 — 影片轉 MP3：擷取音訊</title>
+<link rel="icon" type="image/jpeg" href="./amy-app-icon.jpg" />
+<link rel="apple-touch-icon" href="./amy-profile.jpg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -21,6 +23,7 @@
     <a href="../" class="back-link">← 返回 Shengkae's Tools</a>
     <div class="nav-shortcuts">
       <a href="#studio" class="nav-anchor">🎵 線上影片轉 MP3</a>
+      <a href="#librarySection" class="nav-anchor">🎶 MP3 音樂播放器</a>
       <a href="#android-app" class="nav-anchor">📲 下載 Android App</a>
     </div>
   </nav>
@@ -29,10 +32,18 @@
   <header class="panel hero-card">
     <div class="hero-grid">
       <div class="hero-copy">
-        <p class="hero-eyebrow">12 月 5 日 · 八秩華誕專屬獻禮</p>
-        <h1 class="hero-title">给妈妈 Amy Chung 的 80 岁生日礼物</h1>
+        <div class="hero-profile-row">
+          <button type="button" id="heroProfileBtn" class="hero-profile-avatar" title="點擊為媽媽 Amy Chung 獻上 80 歲生日祝福" aria-label="媽媽 Amy Chung 專屬可愛卡通頭像，點擊點亮生日祝福">
+            <img src="./amy-profile.jpg" alt="媽媽 Amy Chung 可愛卡通頭像" width="96" height="96" />
+            <span class="hero-profile-badge" aria-hidden="true">👑</span>
+          </button>
+          <div class="hero-profile-text">
+            <p class="hero-eyebrow">12 月 5 日 · 八秩華誕專屬獻禮</p>
+            <h1 class="hero-title">给妈妈 Amy Chung 的 80 岁生日礼物</h1>
+          </div>
+        </div>
         <p class="hero-subtitle">
-          <strong>影片轉 MP3：擷取音訊</strong> — 獻給親愛的媽媽，將喜愛的影片檔案或連結一鍵變成好聽的 MP3、M4A 與 WAV 音樂，還能智慧辨識曲名並推薦中文檔名保存。
+          <strong>影片轉 MP3：擷取音訊與音樂播放器</strong> — 獻給親愛的媽媽，將喜愛的影片檔案或連結一鍵變成好聽的 MP3、M4A 與 WAV 音樂，智慧辨識曲名推薦中文檔名，並內建與 App 同步的<strong>循環／隨機播放與排序大字體音樂播放器</strong>。
         </p>
 
         <div id="countdownBanner" class="birthday-countdown" role="status">
@@ -369,16 +380,155 @@
       </div>
     </section>
 
-    <!-- ==================== COMPLETED AUDIO LIBRARY ==================== -->
-    <section id="librarySection" class="panel hidden" aria-labelledby="libraryHeading">
-      <div class="section-head">
+    <!-- ==================== ENHANCED MP3 MUSIC PLAYER (MATCHING APK v2.1.0) ==================== -->
+    <section id="librarySection" class="panel player-section" aria-labelledby="libraryHeading">
+      <div class="section-head library-head">
         <div>
-          <h2 id="libraryHeading" class="section-title">🎶 已擷取完成的音訊</h2>
-          <p class="section-desc">立即試聽、下載保存，或直接分享給家人朋友。</p>
+          <h2 id="libraryHeading" class="section-title">🎶 我的 MP3 音樂播放器</h2>
+          <p class="section-desc">與 Android App 同步的大字體播放器：支援全部循環、單曲循環、隨機播放、依日期／名稱／長度排序，可直接播放剛擷取或本機的 MP3 音樂。</p>
         </div>
-        <span id="libraryCount" class="pill pill-gold">共 0 首已擷取音訊</span>
+        <div class="library-head-actions">
+          <span id="libraryCount" class="pill pill-gold">共 0 首音樂</span>
+          <button type="button" id="playAllBtn" class="btn btn-ruby btn-sm hidden">▶ 全部播放</button>
+          <button type="button" id="addAudioBtn" class="btn btn-gold btn-sm">📂 加入本機 MP3</button>
+          <input
+            id="playerFileInput"
+            type="file"
+            accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac"
+            multiple
+            class="hidden"
+          />
+        </div>
       </div>
+
+      <!-- Elder-Friendly Sorting Bar (Date / Name / Duration + Clear Direction Pill) -->
+      <div id="sortControlBar" class="sort-control-bar hidden" role="toolbar" aria-label="音樂清單排序方式">
+        <span class="sort-label">排序：</span>
+        <div class="sort-pills" role="group" aria-label="排序欄位">
+          <button type="button" class="sort-pill active" data-sort="date" aria-pressed="true">日期</button>
+          <button type="button" class="sort-pill" data-sort="name" aria-pressed="false">名稱</button>
+          <button type="button" class="sort-pill" data-sort="duration" aria-pressed="false">長度</button>
+        </div>
+        <button type="button" id="sortDirBtn" class="sort-dir-btn" title="切換正反排序方向">
+          <span id="sortDirIcon" aria-hidden="true">↓</span>
+          <span id="sortDirText">新到舊</span>
+        </button>
+      </div>
+
+      <!-- Enhanced Elder-Friendly Music Player Deck (Loop + Shuffle + Prev/Next + ±10s) -->
+      <div id="playerDeck" class="player-deck hidden" aria-label="音樂播放控制面板">
+        <div class="player-deck-top">
+          <div id="playerAvatarWrap" class="player-avatar-wrap">
+            <img src="./amy-profile.jpg" alt="Amy Chung 可愛卡通頭像" width="64" height="64" />
+          </div>
+          <div class="player-now-meta">
+            <div class="player-now-eyebrow">
+              <span id="playerStateBadge" class="player-state-badge">♪ 準備播放</span>
+              <span id="playerTrackIndex" class="player-track-index num">第 1 / 1 首</span>
+            </div>
+            <h3 id="playerTrackTitle" class="player-track-title">尚未選擇曲目</h3>
+            <div id="playerTrackSub" class="player-track-sub"></div>
+          </div>
+        </div>
+
+        <div class="player-seek-wrap">
+          <input
+            id="playerSeekSlider"
+            type="range"
+            class="player-seek-slider"
+            min="0"
+            max="100"
+            step="0.1"
+            value="0"
+            aria-label="播放進度條"
+          />
+          <div class="player-time-row num">
+            <span id="playerCurrentTime" class="player-time-cur">00:00</span>
+            <span id="playerTotalTime" class="player-time-dur">00:00</span>
+          </div>
+        </div>
+
+        <!-- Giant Elder-Friendly Transport Row: Prev / -10s / Play-Pause / +10s / Next -->
+        <div class="player-transport">
+          <button type="button" id="playerPrevBtn" class="transport-btn" title="上一首" aria-label="上一首">
+            <span class="t-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </span>
+            <span class="t-label">上一首</span>
+          </button>
+          <button type="button" id="playerRewBtn" class="transport-btn transport-btn-seek" title="倒轉 10 秒" aria-label="倒轉 10 秒">
+            <span class="t-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M11.99 5V1l-5 5 5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6h-2c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+            </span>
+            <span class="t-label">-10秒</span>
+          </button>
+          <button type="button" id="playerPlayPauseBtn" class="transport-btn transport-btn-main" title="播放或暫停" aria-label="播放">
+            <span id="playerPlayPauseIcon" class="t-main-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="34" height="34"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </button>
+          <button type="button" id="playerFwdBtn" class="transport-btn transport-btn-seek" title="快轉 10 秒" aria-label="快轉 10 秒">
+            <span class="t-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M12.01 5V1l5 5-5 5V7c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6h2c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8z"/></svg>
+            </span>
+            <span class="t-label">+10秒</span>
+          </button>
+          <button type="button" id="playerNextBtn" class="transport-btn" title="下一首" aria-label="下一首">
+            <span class="t-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </span>
+            <span class="t-label">下一首</span>
+          </button>
+        </div>
+
+        <!-- Clear Mode Controls: Loop Mode (All / One / Off) + Shuffle -->
+        <div class="player-modes">
+          <button type="button" id="playerLoopBtn" class="player-mode-btn active" aria-label="切換循環模式">
+            <span id="playerLoopIcon" class="mode-svg-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+            </span>
+            <span id="playerLoopText">全部循環</span>
+          </button>
+          <button type="button" id="playerShuffleBtn" class="player-mode-btn" aria-label="切換隨機播放">
+            <span class="mode-svg-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+            </span>
+            <span id="playerShuffleText">隨機播放：關</span>
+          </button>
+        </div>
+
+        <audio id="mainMusicAudio" preload="metadata"></audio>
+      </div>
+
+      <!-- Empty State / Drag & Drop Local MP3 Zone -->
+      <div id="libraryEmpty" class="library-empty">
+        <div class="library-empty-avatar">
+          <img src="./amy-profile.jpg" alt="Amy Chung 音樂播放器" width="76" height="76" />
+        </div>
+        <p class="library-empty-title">還沒有加入音樂清單</p>
+        <p class="library-empty-desc">可直接把手機／電腦裡的 MP3 音樂拖曳到這裡或點擊下方按鈕開啟，也可在上方「影片轉 MP3」擷取後自動加入，隨時使用循環、隨機與排序播放。</p>
+        <div class="library-empty-actions">
+          <button type="button" id="emptyAddAudioBtn" class="btn btn-ruby">📂 選擇本機 MP3／音訊播放</button>
+          <button type="button" id="loadBirthdayDemoBtn" class="btn btn-gold">🎂 載入生日賀曲試聽</button>
+        </div>
+      </div>
+
       <div id="libraryList" class="library-list"></div>
+
+      <!-- Elder-Friendly Rename Dialog -->
+      <dialog id="renameDialog" class="rename-dialog" aria-labelledby="renameDialogTitle">
+        <form method="dialog" id="renameForm" class="rename-form">
+          <h3 id="renameDialogTitle" class="rename-title">✏️ 修改歌曲名稱</h3>
+          <div class="filename-wrap">
+            <input id="renameInput" type="text" placeholder="請輸入新的歌曲名稱" autocomplete="off" />
+            <span id="renameExtSuffix" class="filename-ext">.mp3</span>
+          </div>
+          <div class="rename-actions">
+            <button type="button" id="renameCancelBtn" class="btn btn-outline">取消</button>
+            <button type="submit" id="renameConfirmBtn" class="btn btn-primary">確認更名</button>
+          </div>
+        </form>
+      </dialog>
     </section>
 
     <!-- ==================== ANDROID APK (ELDER-FRIENDLY MP3 + ENHANCED PLAYER EDITION) ==================== -->

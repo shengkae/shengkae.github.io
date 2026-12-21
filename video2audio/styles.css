@@ -183,13 +183,78 @@ body {
   justify-content: center;
 }
 
+.hero-profile-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.hero-profile-avatar {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3.5px solid #ffffff;
+  background: var(--hero-gradient);
+  box-shadow:
+    0 0 0 2.5px var(--gold-bright),
+    0 10px 24px rgba(201, 42, 84, 0.24);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.hero-profile-avatar:hover {
+  transform: scale(1.04) translateY(-1px);
+  box-shadow:
+    0 0 0 3px var(--gold-bright),
+    0 14px 28px rgba(201, 42, 84, 0.32);
+}
+
+.hero-profile-avatar:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.hero-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-profile-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fffdf7 0%, #ffeec2 100%);
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 8px rgba(138, 36, 62, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.hero-profile-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .hero-eyebrow {
   font-family: "Noto Serif TC", Georgia, serif;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--gold);
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -197,16 +262,17 @@ body {
 
 .hero-eyebrow::before {
   content: "";
-  width: 24px;
+  width: 20px;
   height: 2px;
   background: linear-gradient(90deg, var(--primary), var(--gold-bright));
   border-radius: 2px;
+  flex-shrink: 0;
 }
 
 .hero-title {
   margin: 0;
   font-family: "Noto Serif TC", "Songti TC", Georgia, serif;
-  font-size: clamp(1.7rem, 3.3vw, 2.32rem);
+  font-size: clamp(1.52rem, 2.85vw, 2.08rem);
   font-weight: 700;
   line-height: 1.26;
   letter-spacing: -0.01em;
@@ -1386,53 +1452,515 @@ body {
   color: #825219;
 }
 
-/* ==================== OUTPUT LIBRARY ==================== */
+/* ==================== ENHANCED MP3 MUSIC PLAYER & LIBRARY ==================== */
+.player-section {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.player-section.drag-over {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(201, 42, 84, 0.14), var(--shadow-card);
+}
+
+.library-head {
+  align-items: center;
+}
+
+.library-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Sorting Control Bar (matches APK SortControlBar) */
+.sort-control-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-warm);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.sort-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.sort-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.sort-pill {
+  min-height: 42px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.sort-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.sort-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(201, 42, 84, 0.24);
+}
+
+.sort-dir-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 42px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1.5px solid #e7c275;
+  background: var(--surface-gold);
+  color: #784306;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-left: auto;
+  transition: all 0.16s ease;
+}
+
+.sort-dir-btn:hover {
+  background: #fdecc4;
+  border-color: #d69c36;
+  transform: translateY(-1px);
+}
+
+/* Enhanced Player Deck (matches APK EnhancedPlayerCard) */
+.player-deck {
+  padding: 20px 22px;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #fffdf7 0%, #fff4dc 100%);
+  border: 2px solid rgba(201, 42, 84, 0.5);
+  box-shadow: 0 12px 28px rgba(138, 36, 62, 0.12);
+  margin-bottom: 18px;
+}
+
+.player-deck-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.player-avatar-wrap {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 2px var(--gold-bright),
+    0 6px 16px rgba(201, 42, 84, 0.22);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--hero-gradient);
+}
+
+.player-avatar-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.player-avatar-wrap.is-playing {
+  animation: playerAvatarGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes playerAvatarGlow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px var(--gold-bright),
+      0 6px 16px rgba(201, 42, 84, 0.24);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(236, 164, 58, 0.72),
+      0 8px 24px rgba(201, 42, 84, 0.36);
+  }
+}
+
+.player-now-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.player-now-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.player-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.player-track-index {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--gold-bright);
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.player-track-title {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: #5b3105;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.player-track-sub {
+  margin-top: 2px;
+  font-size: 0.86rem;
+  color: #825219;
+}
+
+.player-seek-wrap {
+  margin-bottom: 14px;
+}
+
+.player-seek-slider {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.player-time-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.player-time-cur {
+  color: var(--primary);
+}
+
+.player-time-dur {
+  color: #784306;
+}
+
+/* Giant Elder-Friendly Transport Row */
+.player-transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.transport-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 66px;
+  height: 58px;
+  padding: 6px 10px;
+  border-radius: 16px;
+  border: 1.5px solid #ecc984;
+  background: #ffffff;
+  color: #6b3d07;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(138, 36, 62, 0.08);
+  transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.transport-btn:hover {
+  background: #fff9ec;
+  border-color: var(--primary-coral);
+  color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.transport-btn:active {
+  transform: translateY(1px);
+}
+
+.transport-btn .t-icon {
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.transport-btn .t-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.transport-btn-main {
+  width: 72px;
+  min-width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  background: var(--hero-gradient);
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(201, 42, 84, 0.34);
+}
+
+.transport-btn-main:hover {
+  background: var(--hero-gradient);
+  filter: brightness(1.06);
+  color: #ffffff;
+  border-color: #ffffff;
+  transform: scale(1.05);
+}
+
+.t-main-icon {
+  font-size: 1.85rem;
+  line-height: 1;
+}
+
+/* Loop + Shuffle Mode Toggles */
+.player-modes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.player-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #ecc984;
+  background: #ffffff;
+  color: #6b3d07;
+  font-family: inherit;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.player-mode-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.player-mode-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(201, 42, 84, 0.25);
+}
+
+/* Empty Playlist State */
+.library-empty {
+  border: 2px dashed #e5b7ab;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #fffaf6 0%, #fff3eb 100%);
+  padding: 28px 22px;
+  text-align: center;
+}
+
+.library-empty-avatar {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 2px var(--gold-bright),
+    0 8px 18px rgba(201, 42, 84, 0.18);
+  overflow: hidden;
+  background: var(--hero-gradient);
+}
+
+.library-empty-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.library-empty-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.library-empty-desc {
+  margin: 6px auto 16px;
+  max-width: 580px;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.library-empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Sorted Playlist Track Cards */
 .library-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .audio-card {
-  padding: 18px 20px;
+  padding: 16px 18px;
   border-radius: var(--radius-lg);
   background: linear-gradient(135deg, #fffdf9 0%, #fff4ee 100%);
-  border: 1px solid #ecd0c4;
+  border: 1.5px solid #ecd0c4;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
-.audio-card-top {
+.audio-card.is-active {
+  border: 2px solid var(--primary);
+  background: linear-gradient(135deg, #fff8fa 0%, #ffedf2 100%);
+  box-shadow: 0 8px 20px rgba(201, 42, 84, 0.12);
+}
+
+.audio-card-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.track-play-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 1.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(201, 42, 84, 0.26);
+  transition: transform 0.14s ease, background-color 0.16s ease;
+}
+
+.track-play-btn:hover {
+  background: var(--primary-hover);
+  transform: scale(1.05);
+}
+
+.audio-card-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.audio-card-head {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 8px;
 }
 
 .audio-title {
   margin: 0;
-  font-size: 1.04rem;
+  font-size: 1.06rem;
   font-weight: 700;
   color: var(--text);
-  word-break: break-all;
+  word-break: break-word;
 }
 
 .audio-meta {
-  font-size: 0.84rem;
+  font-size: 0.88rem;
   color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.audio-card audio {
-  width: 100%;
-  height: 42px;
-  margin-bottom: 12px;
+  margin-top: 3px;
 }
 
 .audio-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* Elder-Friendly Rename Dialog */
+.rename-dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: #ffffff;
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(45, 20, 28, 0.25);
+}
+
+.rename-dialog::backdrop {
+  background: rgba(45, 20, 28, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.rename-form {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rename-title {
+  margin: 0;
+  font-family: "Noto Serif TC", Georgia, serif;
+  font-size: 1.2rem;
+  color: var(--text);
+}
+
+.rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 /* ==================== ANDROID APK SECTION ==================== */
@@ -1644,6 +2172,64 @@ code {
 }
 
 @media (max-width: 560px) {
+  .hero-profile-row {
+    gap: 12px;
+  }
+  .hero-profile-avatar {
+    width: 76px;
+    height: 76px;
+  }
+  .hero-profile-badge {
+    width: 24px;
+    height: 24px;
+    font-size: 0.76rem;
+  }
+  .hero-eyebrow {
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
+  }
+  .hero-eyebrow::before {
+    display: none;
+  }
+  .sort-dir-btn {
+    margin-left: 0;
+  }
+  .player-deck {
+    padding: 16px 14px;
+  }
+  .player-avatar-wrap {
+    width: 54px;
+    height: 54px;
+  }
+  .player-transport {
+    gap: 6px;
+  }
+  .transport-btn {
+    min-width: 54px;
+    height: 54px;
+    padding: 4px 6px;
+    border-radius: 13px;
+  }
+  .transport-btn .t-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .transport-btn .t-label {
+    font-size: 0.7rem;
+  }
+  .transport-btn-main {
+    width: 62px;
+    min-width: 62px;
+    height: 62px;
+    border-radius: 50%;
+  }
+  .t-main-icon svg {
+    width: 28px;
+    height: 28px;
+  }
+  .player-modes {
+    grid-template-columns: 1fr;
+  }
   .apk-brand {
     flex-direction: column;
     align-items: flex-start;
@@ -1654,13 +2240,25 @@ code {
   }
 }
 
+.t-icon,
+.t-main-icon,
+.mode-svg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .hero-art,
+  .hero-profile-avatar,
   .btn,
   .drop-zone {
     transition: none;
+  }
+  .player-avatar-wrap.is-playing {
+    animation: none;
   }
 }
