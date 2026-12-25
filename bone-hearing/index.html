@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>骨傳導助聽 Shokz 低延遲版 APK</title>
+<style>
+  body { font-family: system-ui, "Noto Sans TC", sans-serif; margin: 0; background: #f5f7f6; color: #1c2b26; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 28px; line-height: 1.3; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; margin: 16px 0; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  a.btn { display: block; text-align: center; background: #0a7d4f; color: #fff; font-size: 20px;
+          font-weight: 700; padding: 16px; border-radius: 12px; text-decoration: none; }
+  li { margin: 8px 0; line-height: 1.6; }
+  .warn { background: #fff7e6; border-left: 4px solid #e6a100; padding: 12px 16px; border-radius: 8px; line-height: 1.6; }
+  code { background: #eef2f0; padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  small { color: #5a6b63; line-height: 1.6; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>骨傳導助聽<br>Shokz 低延遲版</h1>
+  <p>手機麥克風收音，放大、人聲增強後，經藍牙 A2DP 傳到 Shokz 骨傳導耳機。預設開啟骨傳導模式，手機端採 48 kHz、小緩衝、低延遲播放路徑。</p>
+
+  <div class="card">
+    <a class="btn" href="bone-hearing-shokz.apk" download>下載 APK（1.0-shokz）</a>
+    <p><small>Android 8.0 以上。安裝時系統會詢問是否允許從瀏覽器安裝，請允許。套件名稱 com.shengkae.bonehearing。</small></p>
+  </div>
+
+  <div class="card">
+    <h2>使用方式</h2>
+    <ol>
+      <li>先把 Shokz 耳機與手機藍牙配對並連線。</li>
+      <li>打開 App，允許麥克風與藍牙權限。</li>
+      <li>確認「骨傳導耳機模式」已開啟，按開始助聽。</li>
+      <li>手機放在說話者或電視附近，麥克風朝向聲音來源。</li>
+      <li>增益從小慢慢調大；刺耳、嘯叫或頭暈就立刻調小或停止。</li>
+    </ol>
+  </div>
+
+  <div class="warn">
+    <strong>延遲說明：</strong>Shokz 多數型號只支援 SBC / A2DP，沒有 LE Audio。App 已把手機端延遲壓到最低，但藍牙 A2DP 本身仍有約 0.15–0.25 秒延遲，無法靠 App 消除。骨傳導不堵耳，你會同時聽到原聲與稍晚的放大聲，電視與近距離對話最適合。
+  </div>
+
+  <div class="card">
+    <h2>來源與授權</h2>
+    <p>本版以 GitHub 開源公益專案
+      <a href="https://github.com/hhkkoo11/phone-hearing-aid">hhkkoo11/phone-hearing-aid</a>
+      為基礎修改：預設骨傳導模式、48 kHz、192-frame 小緩衝、優先 A2DP 輸出（避免掉入 HFP/SCO 通話模式）、手機麥克風收音、關閉 AI 降噪以降低延遲、不強制系統音量最大、起始增益降低。</p>
+    <p><small>依原專案 Non-Commercial Public Source License 免費提供，僅限個人、教育與非商業用途；授權全文見 <a href="LICENSE.txt">LICENSE.txt</a>。本 App 不是醫療器械，不能替代專業助聽器或聽力檢查。</small></p>
+  </div>
+</main>
+</body>
+</html>
