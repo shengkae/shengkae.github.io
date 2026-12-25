@@ -1,1 +1,1 @@
-{"apkUrl":"https://shengkae.github.io/bone-hearing/bone-hearing-shokz.apk","forceUpdate":false,"notes":"Shokz 骨傳導低延遲版：預設骨傳導模式、48 kHz 小緩衝、優先 A2DP、手機麥克風收音。","versionCode":1,"versionName":"1.0-shokz"}
+{"versionCode": 2, "versionName": "1.1-shokz", "apkUrl": "https://shengkae.github.io/bone-hearing/bone-hearing-shokz.apk", "forceUpdate": false, "notes": "長輩大字版：主畫面只留開始/停止與大聲/小聲，App 內附圖文使用說明，每個設定旁都有提示文字，介面改繁體中文。"}
