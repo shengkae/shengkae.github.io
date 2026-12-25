@@ -21,6 +21,8 @@
     pasteBtn: $("pasteClipboardBtn"),
     clearBtn: $("clearTextBtn"),
     parseStatus: $("parseStatus"),
+    parsedSummaryText: $("parsedSummaryText"),
+    editDetails: $("editDetails"),
 
     title: $("eventTitle"),
     startDate: $("startDate"),
@@ -44,7 +46,6 @@
     tagRoute: $("tagRoute"),
 
     bikeType: $("bikeTypeSelect"),
-    bikeTypeHint: $("bikeTypeHint"),
     dayTypeText: $("dayTypeText"),
     dayTypeOverride: $("dayTypeOverride"),
     overallBadge: $("overallBadge"),
@@ -56,7 +57,6 @@
     hubsWrap: $("hubsWrap"),
     operatorResults: $("operatorResults"),
 
-    userGuide: $("userGuide"),
     stationPicker: $("stationPicker"),
     stationTrigger: $("stationTrigger"),
     stationTriggerContent: $("stationTriggerContent"),
@@ -64,9 +64,9 @@
     stationSearch: $("stationSearch"),
     stationListbox: $("stationListbox"),
     stationClearBtn: $("stationClearBtn"),
-    stationSelectedActions: $("stationSelectedActions"),
-    applyStationToLocBtn: $("applyStationToLocBtn"),
 
+    includeTransitItinerary: $("includeTransitItinerary"),
+    transitSnippetPreview: $("transitSnippetPreview"),
     downloadIcsBtn: $("downloadIcsBtn"),
     googleCalLink: $("googleCalLink"),
     copyLineBtn: $("copyLineBtn"),
@@ -80,6 +80,8 @@
     downloadQueueBtn: $("downloadQueueBtn"),
     clearQueueBtn: $("clearQueueBtn"),
 
+    refNavLink: $("refNavLink"),
+    refTableDetails: $("reference-table"),
     refTableBody: $("refTableBody"),
     toast: $("toast")
   };
@@ -93,7 +95,6 @@
   var stationOptionButtons = [];
   var activeOptionIdx = -1;
   var queue = loadQueue();
-  var LS_GUIDE_OPEN = "shengkae-bike-guide-open-v1";
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -236,9 +237,11 @@
     ].filter(Boolean).length;
 
     if (parsed.detected.date) {
-      setStatusChip(els.parseStatus, "ok", "已自動解析 " + foundCount + " 項欄位");
+      setStatusChip(els.parseStatus, "ok", "已解析 " + foundCount + " 項");
+      if (els.editDetails) els.editDetails.open = false;
     } else {
-      setStatusChip(els.parseStatus, "warn", "已解析 " + foundCount + " 項（請確認日期）");
+      setStatusChip(els.parseStatus, "warn", "請確認日期");
+      if (els.editDetails) els.editDetails.open = true;
     }
 
     syncAllDayVisibility();
@@ -276,20 +279,17 @@
   }
 
   function renderTransitAdvice(advice) {
-    // Bike type hint
-    els.bikeTypeHint.textContent = advice.bikeTypeObj.hint;
-
     // Day type label
     var dtLabel = advice.dayType.dowLabel ? advice.dayType.dowLabel + " · " : "";
     els.dayTypeText.textContent = dtLabel + advice.dayType.reason;
 
     // Overall badge
     if (advice.overallStatus === "ok") {
-      setStatusChip(els.overallBadge, "ok", "✓ 有適合方案");
+      setStatusChip(els.overallBadge, "ok", "✓ 可攜車");
     } else if (advice.overallStatus === "warn") {
-      setStatusChip(els.overallBadge, "warn", "△ 請留意限制");
+      setStatusChip(els.overallBadge, "warn", "△ 留意限制");
     } else {
-      setStatusChip(els.overallBadge, "no", "✗ 建議改裝袋");
+      setStatusChip(els.overallBadge, "no", "✗ 建議裝袋");
     }
 
     // Alerts
@@ -394,7 +394,7 @@
       toggleHidden(els.departTimeWrap, false);
     }
 
-    // Clear bike-usable stations panel right below Departure Station selector
+    // Clear bike-usable stations panel right below Departure Time card
     els.usableStationsWrap.innerHTML = "";
     var plan = advice.usablePlan;
     var showUsablePanel = Boolean(
@@ -402,44 +402,67 @@
     );
     toggleHidden(els.usableStationsWrap, showUsablePanel);
     if (showUsablePanel) {
-      // 1. Effective usable boarding station + open stations on this route line
+      // 1. Bike-usable destination / meetup stations first (1-click switch for route map & departure time)
+      if (plan.destinationChoices && plan.destinationChoices.length) {
+        var secDest = el("div", "us-section");
+        secDest.appendChild(el("span", "us-label", "📍 終點／集合點附近可攜車站（點選切換）"));
+        var destWrap = el("div", "us-dest-chips");
+        plan.destinationChoices.slice(0, 6).forEach(function (item) {
+          var isSel = Boolean(plan.activeAccess && plan.activeAccess.stationId === item.stationId);
+          var btn = el("button", "us-dest-chip" + (isSel ? " is-selected" : ""));
+          btn.type = "button";
+          btn.title = item.note || "";
+          var dot = el("span", "station-opt-dot");
+          dot.style.backgroundColor = isSel ? "#ffffff" : item.target.group.color;
+          btn.appendChild(dot);
+          btn.appendChild(document.createTextNode(item.target.station.name + " " + item.target.station.code));
+          if (item.distKm && item.bikeMin) {
+            btn.appendChild(el("span", "us-chip-meta", item.distKm + "km/" + item.bikeMin + "分"));
+          }
+          btn.addEventListener("click", function () {
+            preferredDestStationId = item.stationId;
+            refreshOutputs();
+            showToast("已切換終點站為「" + item.target.station.name + "」");
+          });
+          destWrap.appendChild(btn);
+        });
+        secDest.appendChild(destWrap);
+        els.usableStationsWrap.appendChild(secDest);
+      }
+
+      // 2. Concise bike-allowed inter-line transfer note
+      if (plan.transitLeg) {
+        var secTf = el("div", "us-section");
+        secTf.appendChild(el("span", "us-label", "🔄 途中轉乘：" + plan.transitLeg.transfer.summary));
+        if (plan.transitLeg.transfer.avoidNote) {
+          secTf.appendChild(el("span", "us-warn", "⚠ " + plan.transitLeg.transfer.avoidNote));
+        }
+        els.usableStationsWrap.appendChild(secTf);
+      }
+
+      // 3. Boarding line open stations (collapsed by default to keep layout clean)
       if (plan.effectiveBoarding || (plan.lineGroup && plan.lineUsableStations.length)) {
-        var sec1 = el("div", "us-section");
-        if (plan.effectiveBoarding) {
+        var secLine = el("div", "us-section");
+        if (plan.effectiveBoarding && plan.effectiveBoarding.substitutedFrom) {
           var eb = plan.effectiveBoarding;
-          sec1.appendChild(
-            el(
-              "span",
-              "us-label",
-              eb.substitutedFrom
-                ? "✓ 實際可攜車上車站（取代禁運站「" + eb.substitutedFrom.name + "」）"
-                : "✓ 出發站可直接攜車上車"
-            )
-          );
-          var row1 = el("div", "us-row");
-          row1.appendChild(makeLineBadge(eb.lineKey));
+          var rowSub = el("div", "us-row");
+          rowSub.appendChild(el("span", "us-label", "✓ 替代上車站："));
+          rowSub.appendChild(makeLineBadge(eb.lineKey));
           var ebName = /（[^）]+）$/.test(eb.target.station.name)
             ? eb.target.station.name.replace(/）$/, " " + eb.target.station.code + "）")
             : (eb.target.station.name + "（" + eb.target.station.code + "）");
-          row1.appendChild(el("strong", null, ebName));
-          if (eb.substitutedFrom) {
-            row1.appendChild(el("span", "metric-pill is-closest", "距原站約 " + eb.distKm + " km・騎 " + eb.bikeMin + " 分"));
-          }
-          sec1.appendChild(row1);
-          if (eb.note) sec1.appendChild(el("span", "us-note", eb.note));
+          rowSub.appendChild(el("strong", null, ebName));
+          rowSub.appendChild(el("span", "metric-pill is-closest", "約 " + eb.distKm + " km・騎 " + eb.bikeMin + " 分"));
+          secLine.appendChild(rowSub);
         }
 
         if (plan.lineGroup && plan.lineUsableStations.length) {
           var det = document.createElement("details");
           det.className = "us-line-details";
-          // Auto-expand when user explicitly selected a departure station on an MRT line (<= 20 stations)
-          if (selectedStation && plan.lineUsableStations.length <= 20) {
-            det.open = true;
-          }
           var sum = el(
             "summary",
             null,
-            "「" + plan.lineGroup.shortBadge + "」可攜車開放站點（共 " + plan.lineUsableStations.length + " 站，點選切換）"
+            "「" + plan.lineGroup.shortBadge + "」同線可攜車站（共 " + plan.lineUsableStations.length + " 站，點開切換）"
           );
           det.appendChild(sum);
 
@@ -463,50 +486,11 @@
             var rNames = plan.lineRestrictedStations.map(function (x) {
               return x.name.replace(/（.*）/, "") + "(" + x.code + ")";
             }).join("、");
-            det.appendChild(el("p", "us-restricted-note", "✗ 同線不開放未裝袋整車：" + rNames));
+            det.appendChild(el("p", "us-restricted-note", "✗ 同線禁未裝袋整車：" + rNames));
           }
-          sec1.appendChild(det);
+          secLine.appendChild(det);
         }
-        els.usableStationsWrap.appendChild(sec1);
-      }
-
-      // 2. Bike-allowed inter-line transfer stations
-      if (plan.transitLeg) {
-        var sec2 = el("div", "us-section");
-        sec2.appendChild(el("span", "us-label", "🔄 途中可攜車轉乘站"));
-        sec2.appendChild(el("span", "us-note", plan.transitLeg.transfer.summary));
-        if (plan.transitLeg.transfer.avoidNote) {
-          sec2.appendChild(el("span", "us-warn", "⚠ " + plan.transitLeg.transfer.avoidNote));
-        }
-        els.usableStationsWrap.appendChild(sec2);
-      }
-
-      // 3. Bike-usable stations near the cycling destination / meetup (clickable to update route map)
-      if (plan.destinationChoices && plan.destinationChoices.length) {
-        var sec3 = el("div", "us-section");
-        sec3.appendChild(el("span", "us-label", "📍 目的地／集合點附近可攜車使用站（點選套用至下方路線圖）"));
-        var destWrap = el("div", "us-dest-chips");
-        plan.destinationChoices.slice(0, 6).forEach(function (item) {
-          var isSel = Boolean(plan.activeAccess && plan.activeAccess.stationId === item.stationId);
-          var btn = el("button", "us-dest-chip" + (isSel ? " is-selected" : ""));
-          btn.type = "button";
-          btn.title = item.note || "";
-          var dot = el("span", "station-opt-dot");
-          dot.style.backgroundColor = isSel ? "#ffffff" : item.target.group.color;
-          btn.appendChild(dot);
-          btn.appendChild(document.createTextNode(item.target.station.name + " " + item.target.station.code));
-          if (item.distKm && item.bikeMin) {
-            btn.appendChild(el("span", "us-chip-meta", item.distKm + "km/" + item.bikeMin + "分"));
-          }
-          btn.addEventListener("click", function () {
-            preferredDestStationId = item.stationId;
-            refreshOutputs();
-            showToast("路線圖已更新為由「" + item.target.station.name + "」進出");
-          });
-          destWrap.appendChild(btn);
-        });
-        sec3.appendChild(destWrap);
-        els.usableStationsWrap.appendChild(sec3);
+        if (secLine.children.length) els.usableStationsWrap.appendChild(secLine);
       }
     }
 
@@ -677,7 +661,7 @@
       els.routeMapWrap.appendChild(tl);
 
       els.routeMapWrap.appendChild(
-        el("p", "rm-disclaimer", "※ 路線圖以「自行車可進出站點」為起訖參考，時間為示意估算；實際路況與坡度請以 Google 地圖導航為準。")
+        el("p", "rm-disclaimer", "※ 時間為估算參考，實際路況請以 Google 地圖導航為準。")
       );
     } else {
       toggleHidden(els.routeMapWrap, false);
@@ -710,7 +694,7 @@
       var empty = el(
         "div",
         "hub-empty",
-        "尚未偵測到特定熱門騎乘地區。輸入台灣地名或車站（例如：關渡、淡水、烏來、板橋、礁溪、福隆、豐原、高雄、旗津、花蓮）即可自動列出最佳接駁車站！"
+        "尚未偵測到熱門騎乘區，輸入地名或車站即可自動推薦。"
       );
       els.hubsWrap.appendChild(empty);
     }
@@ -733,7 +717,7 @@
       card.appendChild(top);
 
       card.appendChild(el("p", "op-detail", item.detail));
-      var link = el("a", "op-meta-link", "官方攜車規定 ↗");
+      var link = el("a", "op-meta-link", "官方規定 ↗");
       link.href = item.op.officialUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
@@ -747,10 +731,9 @@
     els.stationTriggerContent.innerHTML = "";
     if (!selectedStation) {
       els.stationTriggerContent.appendChild(
-        el("span", "station-placeholder", "自動偵測文字地點（點此指定出發站）")
+        el("span", "station-placeholder", "點此選擇出發車站（可搜尋）")
       );
       toggleHidden(els.stationClearBtn, false);
-      toggleHidden(els.stationSelectedActions, false);
       return;
     }
     var badge = el("span", "line-badge", selectedStation.group.shortBadge);
@@ -771,7 +754,6 @@
       els.stationTriggerContent.appendChild(tag);
     }
     toggleHidden(els.stationClearBtn, true);
-    toggleHidden(els.stationSelectedActions, true);
   }
 
   function renderStationList(query) {
@@ -921,24 +903,7 @@
     els.stationClearBtn.addEventListener("click", function () {
       els.stationSearch.value = "";
       selectStartStation(null, null);
-      showToast("已改回依活動文字自動偵測地點");
-    });
-
-    els.applyStationToLocBtn.addEventListener("click", function () {
-      if (!selectedStation) return;
-      var stName = selectedStation.station.name;
-      var codeText = selectedStation.station.code;
-      var groupText = selectedStation.group.shortBadge.replace(/\s+[A-Z0-9\/]+$/, "");
-      if (/（[^）]+）$/.test(stName)) {
-        els.location.value = stName.replace(/）$/, " " + codeText + "）");
-      } else {
-        var suffix = groupText && stName.indexOf(groupText) === -1
-          ? groupText + " " + codeText
-          : codeText;
-        els.location.value = stName + "（" + suffix + "）";
-      }
-      refreshOutputs();
-      showToast("已同步填入「集合地點」欄位");
+      showToast("已清除出發車站");
     });
 
     document.addEventListener("click", function (e) {
@@ -950,9 +915,23 @@
     });
   }
 
+  function updateParsedSummary(ev) {
+    if (!els.parsedSummaryText) return;
+    var parts = [];
+    if (ev.startDate) {
+      var dateStr = ev.startDate + (ev.endDate && ev.endDate > ev.startDate ? "～" + ev.endDate : "");
+      var timeStr = ev.isAllDay ? "全天" : (ev.startTime + (ev.endTime ? "–" + ev.endTime : ""));
+      parts.push(dateStr + " " + timeStr);
+    }
+    if (ev.location) parts.push("📍 " + ev.location);
+    if (ev.title) parts.push(ev.title);
+    els.parsedSummaryText.textContent = parts.join(" ｜ ");
+  }
+
   function refreshOutputs() {
     renderStationTrigger();
     var ev = readEventFromForm();
+    updateParsedSummary(ev);
     var advice = ADVISOR.analyze(ev, {
       bikeType: els.bikeType.value,
       dayTypeOverride: els.dayTypeOverride.value,
@@ -961,6 +940,15 @@
     });
     currentAdvice = advice;
     renderTransitAdvice(advice);
+
+    if (els.transitSnippetPreview) {
+      els.transitSnippetPreview.textContent = advice.compactTransitPreview
+        ? "將加入：" + advice.compactTransitPreview
+        : "（選擇出發站後將自動填入精簡捷運／兩鐵行程）";
+    }
+    if (els.includeTransitItinerary && els.includeTransitItinerary.checked && advice.compactTransitNote) {
+      ev.transitNote = advice.compactTransitNote;
+    }
 
     if (ev.startDate) {
       var icsContent = ICS.generate(ev);
@@ -1024,16 +1012,10 @@
   }
 
   function initControls() {
-    // Remember user guide open/collapsed state
-    if (els.userGuide) {
-      try {
-        var savedGuide = localStorage.getItem(LS_GUIDE_OPEN);
-        if (savedGuide === "0") els.userGuide.open = false;
-      } catch (_) {}
-      els.userGuide.addEventListener("toggle", function () {
-        try {
-          localStorage.setItem(LS_GUIDE_OPEN, els.userGuide.open ? "1" : "0");
-        } catch (_) {}
+    // Clicking header reference link opens the collapsed reference table
+    if (els.refNavLink && els.refTableDetails) {
+      els.refNavLink.addEventListener("click", function () {
+        els.refTableDetails.open = true;
       });
     }
 
@@ -1094,10 +1076,10 @@
         preferredDestStationId = null;
         els.raw.value = txt;
         applyParsedToForm(PARSER.parse(txt));
-        showToast("已從剪貼簿貼上並解析！");
+        showToast("已貼上並完成解析");
       }).catch(function () {
         els.raw.focus();
-        showToast("請允許剪貼簿權限，或直接按貼上");
+        showToast("請允許剪貼簿權限，或直接貼上");
       });
     });
 
@@ -1112,6 +1094,7 @@
       els.route.value = "";
       els.url.value = "";
       els.desc.value = "";
+      if (els.editDetails) els.editDetails.open = true;
       applyParsedToForm({ empty: true });
       refreshOutputs();
     });
@@ -1120,8 +1103,9 @@
     [
       els.title, els.startDate, els.endDate, els.startTime, els.endTime,
       els.location, els.route, els.alarm, els.url, els.desc,
-      els.dayTypeOverride
+      els.dayTypeOverride, els.includeTransitItinerary
     ].forEach(function (node) {
+      if (!node) return;
       node.addEventListener("input", refreshOutputs);
       node.addEventListener("change", refreshOutputs);
     });
@@ -1147,9 +1131,13 @@
     els.downloadIcsBtn.addEventListener("click", function () {
       var ev = readEventFromForm();
       if (!ev.startDate) {
-        showToast("請先填寫或解析出活動日期");
+        if (els.editDetails) els.editDetails.open = true;
+        showToast("請先填寫活動日期");
         els.startDate.focus();
         return;
+      }
+      if (els.includeTransitItinerary && els.includeTransitItinerary.checked && currentAdvice && currentAdvice.compactTransitNote) {
+        ev.transitNote = currentAdvice.compactTransitNote;
       }
       var content = ICS.generate(ev);
       var fname = ICS.sanitizeFilename(ev, 1);
@@ -1163,7 +1151,7 @@
       var summary = ICS.buildLineShareText(ev, currentAdvice);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(summary).then(function () {
-          showToast("已複製活動＋攜車建議摘要（可直接貼群組）");
+          showToast("已複製活動＋攜車建議摘要");
         }).catch(function () {
           fallbackCopy(summary);
         });
@@ -1176,9 +1164,13 @@
     els.addToQueueBtn.addEventListener("click", function () {
       var ev = readEventFromForm();
       if (!ev.startDate) {
+        if (els.editDetails) els.editDetails.open = true;
         showToast("請先確認活動日期再加入合輯");
         els.startDate.focus();
         return;
+      }
+      if (els.includeTransitItinerary && els.includeTransitItinerary.checked && currentAdvice && currentAdvice.compactTransitNote) {
+        ev.transitNote = currentAdvice.compactTransitNote;
       }
       queue.push(ev);
       saveQueue();
@@ -1204,7 +1196,7 @@
     renderReferenceTable();
     renderQueue();
 
-    // Load default sample on first visit so user immediately sees the live magic
+    // Load default sample on first visit
     if (DATA.SAMPLES.length) {
       var initialSample = DATA.SAMPLES[0];
       selectedStation = initialSample.startStationId && DATA.findStationById

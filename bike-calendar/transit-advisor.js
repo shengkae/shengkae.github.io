@@ -1183,6 +1183,79 @@
     return lines.join("\n");
   }
 
+  function buildCompactTransitNote(advice) {
+    var dp = advice.departurePlan;
+    var plan = advice.usablePlan;
+    if (!dp && (!plan || (!plan.effectiveBoarding && !plan.activeAccess))) return "";
+
+    var lines = ["【捷運／兩鐵行程（" + advice.bikeTypeObj.shortLabel + "）】"];
+
+    if (dp) {
+      lines.push("建議出發：" + dp.departClock + "（提前 " + dp.totalLeadText + "，" + dp.meetupClock + " 集合）");
+      var fromBadge = dp.fromStation ? "[" + dp.fromStation.target.group.shortBadge + "] " : "";
+      var toBadge = dp.toStation ? "[" + dp.toStation.target.group.shortBadge + "] " : "";
+      if (dp.substitutedFromName && dp.hasTransitRide) {
+        lines.push("起訖站：「" + dp.substitutedFromName + "」改至 " + fromBadge + dp.fromDisplay + "（" + dp.boardClock + " 進站）→ " + toBadge + dp.toDisplay + "（" + dp.exitClock + " 出站）");
+      } else if (dp.substitutedFromName) {
+        lines.push("可攜車站：「" + dp.substitutedFromName + "」改至 " + fromBadge + dp.fromDisplay + "（騎約 " + dp.altBridgeMin + " 分）");
+      } else if (dp.hasTransitRide) {
+        lines.push("起訖站：" + fromBadge + dp.fromDisplay + " → " + toBadge + dp.toDisplay + "（" + dp.exitClock + " 出站）");
+      } else {
+        lines.push("鄰近站：" + fromBadge + dp.fromDisplay + (dp.lastMileMin > 0 ? "（" + dp.exitClock + " 出站，騎約 " + dp.lastMileKm + " km / " + dp.lastMileMin + " 分抵集合點）" : ""));
+      }
+    } else if (plan) {
+      if (plan.effectiveBoarding && plan.activeAccess && plan.effectiveBoarding.target.station.id !== plan.activeAccess.target.station.id) {
+        lines.push("起訖站：[" + plan.effectiveBoarding.target.group.shortBadge + "] " + formatStationTitle(plan.effectiveBoarding.target.station) + " → [" + plan.activeAccess.target.group.shortBadge + "] " + formatStationTitle(plan.activeAccess.target.station));
+      } else if (plan.effectiveBoarding) {
+        lines.push("出發站：[" + plan.effectiveBoarding.target.group.shortBadge + "] " + formatStationTitle(plan.effectiveBoarding.target.station));
+      } else if (plan.activeAccess) {
+        lines.push("鄰近站：[" + plan.activeAccess.target.group.shortBadge + "] " + formatStationTitle(plan.activeAccess.target.station));
+      }
+    }
+
+    if (plan && plan.transitLeg && plan.transitLeg.transfer) {
+      var tfLine = "轉乘：" + plan.transitLeg.transfer.summary;
+      if (plan.transitLeg.transfer.avoidNote) tfLine += "（⚠ " + plan.transitLeg.transfer.avoidNote + "）";
+      lines.push(tfLine);
+    }
+
+    if (dp && dp.steps && dp.steps.length) {
+      lines.push("耗時：" + dp.steps.map(function (s) { return s.label + " " + s.min + "分"; }).join(" ＋ "));
+    }
+
+    if (plan && plan.retreatStation && (!plan.activeAccess || plan.retreatStation.stationId !== plan.activeAccess.stationId)) {
+      lines.push("回程撤退站：[" + plan.retreatStation.target.group.shortBadge + "] " + formatStationTitle(plan.retreatStation.target.station));
+    }
+
+    if (dp && dp.boardingStatus === "no" && dp.boardingMessage) {
+      lines.push("⚠ 注意：" + dp.boardingMessage);
+    }
+
+    return lines.join("\n");
+  }
+
+  function buildCompactTransitPreview(advice) {
+    var dp = advice.departurePlan;
+    var plan = advice.usablePlan;
+    if (dp) {
+      if (dp.substitutedFromName && dp.hasTransitRide) {
+        return dp.departClock + " 改由 " + dp.fromDisplay + " → " + dp.toDisplay + "（" + dp.exitClock + " 出站・提前 " + dp.totalLeadText + "）";
+      }
+      if (dp.hasTransitRide) {
+        return dp.departClock + " " + dp.fromDisplay + " → " + dp.toDisplay + "（" + dp.exitClock + " 出站・提前 " + dp.totalLeadText + "）";
+      }
+      return dp.departClock + " 由 " + dp.fromDisplay + (dp.lastMileMin > 0 ? " 出站騎 " + dp.lastMileKm + " km（" + dp.lastMileMin + " 分）抵集合點" : " 出發");
+    }
+    if (plan && plan.effectiveBoarding && plan.activeAccess && plan.effectiveBoarding.target.station.id !== plan.activeAccess.target.station.id) {
+      return formatStationTitle(plan.effectiveBoarding.target.station) + " → " + formatStationTitle(plan.activeAccess.target.station);
+    }
+    if (plan && (plan.effectiveBoarding || plan.activeAccess)) {
+      var st = (plan.effectiveBoarding || plan.activeAccess).target.station;
+      return "鄰近可攜車站：" + formatStationTitle(st);
+    }
+    return "";
+  }
+
   function analyzeEvent(eventState, options) {
     var opts = options || {};
     var bikeType = opts.bikeType || "standard";
@@ -1302,6 +1375,8 @@
     advice.departurePlan = buildDeparturePlan(eventState, advice);
     advice.routeDiagram = buildRouteDiagram(eventState, advice);
     advice.summaryText = buildCalendarSummaryLines(advice);
+    advice.compactTransitNote = buildCompactTransitNote(advice);
+    advice.compactTransitPreview = buildCompactTransitPreview(advice);
     return advice;
   }
 
