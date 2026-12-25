@@ -1885,6 +1885,223 @@ code {
   border: 1px solid var(--danger-border);
 }
 
+/* Live TRA / MRT+TRA Timetable Connection Card */
+.tra-schedule-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+  background: #f5f8ff;
+  border: 1.5px solid #bfdbfe;
+  border-radius: var(--radius-sm);
+}
+
+.ts-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ts-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #1e3a8a;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ts-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.ts-date-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-official-link {
+  color: #1d4ed8;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ts-official-link:hover {
+  text-decoration: underline;
+}
+
+.ts-trains {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 7px;
+}
+
+.ts-train-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  font-family: inherit;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.ts-train-btn:hover {
+  border-color: #2563eb;
+  background: #f8fbff;
+}
+
+.ts-train-btn.is-selected {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15);
+}
+
+.ts-train-btn.is-warn {
+  border-color: var(--warn-border);
+}
+
+.ts-train-btn.is-warn.is-selected {
+  border-color: var(--danger);
+  background: #fef2f2;
+  box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.14);
+}
+
+.ts-t-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ts-t-no {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #1e3a8a;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-bike-tag {
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  border: 1px solid var(--ok-border);
+}
+
+.ts-bike-tag.is-bag {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.ts-t-times {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-t-dur {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-left: 4px;
+}
+
+.ts-t-conn {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-t-conn.is-warn {
+  color: var(--danger);
+}
+
+.ts-handoff {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 9px;
+  background: #ffffff;
+  border: 1px dashed #93c5fd;
+  border-radius: 7px;
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-handoff strong {
+  color: var(--ink);
+}
+
+.ts-arrow {
+  color: #2563eb;
+  font-weight: 800;
+}
+
+.ts-return {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.73rem;
+  color: var(--ink-secondary);
+  padding-top: 6px;
+  border-top: 1px dashed #bfdbfe;
+}
+
+.ts-ret-label {
+  font-weight: 700;
+  color: #1e3a8a;
+}
+
+.ts-ret-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-hint {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-border);
+  border-radius: 7px;
+  padding: 6px 9px;
+}
+
 /* Clear Bike-Usable Stations Panel (right below Start Station dropdown) */
 .usable-stations-wrap {
   display: flex;

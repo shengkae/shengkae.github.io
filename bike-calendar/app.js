@@ -51,6 +51,7 @@
     overallBadge: $("overallBadge"),
     alertsWrap: $("alertsWrap"),
     departTimeWrap: $("departTimeWrap"),
+    traScheduleWrap: $("traScheduleWrap"),
     usableStationsWrap: $("usableStationsWrap"),
     nearestAltsWrap: $("nearestAltsWrap"),
     routeMapWrap: $("routeMapWrap"),
@@ -92,6 +93,7 @@
   var lastRawText = "";
   var selectedStation = null; // { group, station }
   var preferredDestStationId = null;
+  var selectedTrainKey = "";
   var stationOptionButtons = [];
   var activeOptionIdx = -1;
   var queue = loadQueue();
@@ -394,6 +396,119 @@
       toggleHidden(els.departTimeWrap, false);
     }
 
+    // Live TRA / MRT+TRA real-timetable connection picker & return trains
+    els.traScheduleWrap.innerHTML = "";
+    var tc = advice.traConnection;
+    if (tc && (tc.candidates.length || tc.baggedHint)) {
+      toggleHidden(els.traScheduleWrap, true);
+
+      var tsHead = el("div", "ts-head");
+      var tsTitleText = tc.mode === "tra_direct"
+        ? "🚆 臺鐵／兩鐵實時班次銜接"
+        : (tc.mode === "mrt_to_tra" ? "🚆 捷運轉臺鐵・實際班次銜接" : "🚆 臺鐵轉捷運・實際班次銜接");
+      tsHead.appendChild(el("span", "ts-title", tsTitleText));
+
+      var tsMeta = el("span", "ts-meta");
+      if (tc.dateNote) tsMeta.appendChild(el("span", "ts-date-pill", tc.dateNote));
+      if (tc.officialUrl) {
+        var offLink = el("a", "ts-official-link", "臺鐵官網確認 ↗");
+        offLink.href = tc.officialUrl;
+        offLink.target = "_blank";
+        offLink.rel = "noopener noreferrer";
+        tsMeta.appendChild(offLink);
+      }
+      tsHead.appendChild(tsMeta);
+      els.traScheduleWrap.appendChild(tsHead);
+
+      if (tc.candidates.length) {
+        var trainGrid = el("div", "ts-trains");
+        tc.candidates.forEach(function (cand) {
+          var isSel = Boolean(tc.active && tc.active.key === cand.key);
+          var btnCls = "ts-train-btn" + (isSel ? " is-selected" : "") + (!cand.feasible ? " is-warn" : "");
+          var btn = el("button", btnCls);
+          btn.type = "button";
+
+          var tTop = el("div", "ts-t-top");
+          tTop.appendChild(el("span", "ts-t-no", cand.train.trainNo + " 次 " + cand.train.className));
+          if (cand.train.bikeFlag) {
+            tTop.appendChild(el("span", "ts-bike-tag", "🚲 兩鐵"));
+          } else {
+            tTop.appendChild(el("span", "ts-bike-tag is-bag", "🎒 裝袋"));
+          }
+          btn.appendChild(tTop);
+
+          var fromShort = cand.traFromTarget.station.name.replace(/^臺鐵\s*/, "").replace(/站$/, "");
+          var toShort = cand.traToTarget.station.name.replace(/^臺鐵\s*/, "").replace(/站$/, "");
+          var tTimes = el("div", "ts-t-times");
+          tTimes.appendChild(document.createTextNode(fromShort + " " + cand.train.depClock + " → " + toShort + " " + cand.train.arrClock));
+          tTimes.appendChild(el("span", "ts-t-dur", "(" + cand.train.durationMin + "分)"));
+          btn.appendChild(tTimes);
+
+          var connText = "";
+          if (!cand.onTime) {
+            connText = "⚠ 晚集合點 " + Math.abs(cand.slackMin) + " 分";
+          } else if (!cand.mrtCheck.ok) {
+            connText = "⚠ 捷運 " + PARSER.minToTime(cand.boardMin) + " 趕不上首班／時段";
+          } else {
+            var depClk = PARSER.minToTime(cand.departMin);
+            connText = "✓ " + depClk + " 出發" + (cand.slackMin > 0 ? "・提早 " + cand.slackMin + " 分" : "・準時");
+          }
+          btn.appendChild(el("div", "ts-t-conn" + (!cand.feasible ? " is-warn" : ""), connText));
+
+          btn.addEventListener("click", function () {
+            selectedTrainKey = cand.key;
+            refreshOutputs();
+            showToast("已切換銜接班次：" + cand.train.trainNo + " 次（" + cand.train.depClock + " 開）");
+          });
+          trainGrid.appendChild(btn);
+        });
+        els.traScheduleWrap.appendChild(trainGrid);
+      }
+
+      // Linked MRT <-> TRA handoff clock strip for multi-modal trips
+      if (tc.active && tc.active.hub) {
+        var act = tc.active;
+        var handoff = el("div", "ts-handoff");
+        if (act.mode === "mrt_to_tra") {
+          if (act.mrtMin > 0) {
+            handoff.appendChild(makeLineBadge(dp.fromStation.lineKey));
+            handoff.appendChild(el("strong", null, dp.fromStation.target.station.name.replace(/（.*）/, "") + " " + PARSER.minToTime(act.boardMin) + " 進站"));
+            handoff.appendChild(el("span", "ts-arrow", "→"));
+            handoff.appendChild(el("strong", null, act.hub.hub.name + " " + PARSER.minToTime(act.mrtArrHubMin) + " 抵"));
+            handoff.appendChild(el("span", "ts-arrow", "→"));
+          }
+          handoff.appendChild(document.createTextNode(act.hub.hub.name + "轉乘購票 " + act.hubTransferMin + " 分 "));
+          handoff.appendChild(el("span", "ts-arrow", "→"));
+          handoff.appendChild(makeLineBadge("TRA"));
+          handoff.appendChild(el("strong", null, act.train.trainNo + "次 " + act.train.depClock + " 開 → " + act.traToTarget.station.name.replace(/^臺鐵\s*/, "") + " " + act.train.arrClock + " 抵"));
+        } else if (act.mode === "tra_to_mrt") {
+          handoff.appendChild(makeLineBadge("TRA"));
+          handoff.appendChild(el("strong", null, act.train.trainNo + "次 " + act.traFromTarget.station.name.replace(/^臺鐵\s*/, "") + " " + act.train.depClock + " → " + act.hub.hub.name + " " + act.train.arrClock + " 抵"));
+          handoff.appendChild(el("span", "ts-arrow", "→"));
+          handoff.appendChild(document.createTextNode("轉捷運 " + act.hubTransferMin + " 分 "));
+          handoff.appendChild(el("span", "ts-arrow", "→"));
+          handoff.appendChild(makeLineBadge(dp.toStation.lineKey));
+          handoff.appendChild(el("strong", null, dp.toStation.target.station.name.replace(/（.*）/, "") + " " + dp.exitClock + " 出站"));
+        }
+        els.traScheduleWrap.appendChild(handoff);
+      }
+
+      if (tc.baggedHint && (!tc.active || !tc.active.onTime)) {
+        els.traScheduleWrap.appendChild(el("p", "ts-hint", "💡 " + tc.baggedHint));
+      }
+
+      if (tc.returnTrains && tc.returnTrains.length) {
+        var retRow = el("div", "ts-return");
+        retRow.appendChild(el("span", "ts-ret-label", "🔄 回程參考（" + tc.returnFromName + " → " + tc.returnToName + "）："));
+        tc.returnTrains.forEach(function (rt) {
+          retRow.appendChild(el("span", "ts-ret-pill", rt.trainNo + "次 " + rt.depClock + "→" + rt.arrClock + (rt.bikeFlag ? " 🚲" : "")));
+        });
+        els.traScheduleWrap.appendChild(retRow);
+      }
+    } else {
+      toggleHidden(els.traScheduleWrap, false);
+    }
+
     // Clear bike-usable stations panel right below Departure Time card
     els.usableStationsWrap.innerHTML = "";
     var plan = advice.usablePlan;
@@ -421,6 +536,7 @@
           }
           btn.addEventListener("click", function () {
             preferredDestStationId = item.stationId;
+            selectedTrainKey = "";
             refreshOutputs();
             showToast("已切換終點站為「" + item.target.station.name + "」");
           });
@@ -851,6 +967,7 @@
 
   function selectStartStation(group, station) {
     selectedStation = group && station ? { group: group, station: station } : null;
+    selectedTrainKey = "";
     renderStationTrigger();
     setStationMenuOpen(false);
     refreshOutputs();
@@ -936,7 +1053,8 @@
       bikeType: els.bikeType.value,
       dayTypeOverride: els.dayTypeOverride.value,
       startStation: selectedStation,
-      preferredDestStationId: preferredDestStationId
+      preferredDestStationId: preferredDestStationId,
+      selectedTrainKey: selectedTrainKey
     });
     currentAdvice = advice;
     renderTransitAdvice(advice);
@@ -1040,6 +1158,7 @@
           ? DATA.findStationById(sample.startStationId)
           : null;
         preferredDestStationId = null;
+        selectedTrainKey = "";
         els.stationSearch.value = "";
         els.raw.value = sample.text;
         applyParsedToForm(PARSER.parse(sample.text));
@@ -1058,6 +1177,7 @@
       clearTimeout(parseTimer);
       parseTimer = setTimeout(function () {
         preferredDestStationId = null;
+        selectedTrainKey = "";
         applyParsedToForm(PARSER.parse(els.raw.value));
       }, 180);
     });
@@ -1074,6 +1194,7 @@
           return;
         }
         preferredDestStationId = null;
+        selectedTrainKey = "";
         els.raw.value = txt;
         applyParsedToForm(PARSER.parse(txt));
         showToast("已貼上並完成解析");
@@ -1086,6 +1207,7 @@
     els.clearBtn.addEventListener("click", function () {
       selectedStation = null;
       preferredDestStationId = null;
+      selectedTrainKey = "";
       els.stationSearch.value = "";
       els.raw.value = "";
       lastRawText = "";
@@ -1111,6 +1233,7 @@
     });
 
     els.startDate.addEventListener("change", function () {
+      selectedTrainKey = "";
       if (!els.endDate.value || els.endDate.value < els.startDate.value) {
         els.endDate.value = els.startDate.value;
       }
@@ -1123,6 +1246,7 @@
     });
 
     els.bikeType.addEventListener("change", function () {
+      selectedTrainKey = "";
       saveBikeType(els.bikeType.value);
       refreshOutputs();
     });

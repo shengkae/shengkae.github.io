@@ -600,8 +600,12 @@
       area: "台北／新北・汐止・五分山・平溪・福隆・舊草嶺",
       keywords: ["平溪", "十分", "五分山", "不厭亭", "瑞芳", "九份", "猴硐", "福隆", "舊草嶺", "雙溪車站", "雙溪區", "雙溪老街", "貢寮", "汐止", "南港", "基隆", "東北角", "汐平", "南深"],
       usableStations: [
-        { stationId: "tra_fl", distKm: 0.3, bikeMin: 2, role: "access", note: "舊草嶺環線起點，臺鐵兩鐵開放站" },
+        { stationId: "tra_fl", distKm: 0.3, bikeMin: 2, role: "both", note: "舊草嶺環線起點，臺鐵兩鐵開放站" },
         { stationId: "tra_rf", distKm: 0.5, bikeMin: 3, role: "both", note: "往九份／平溪／不厭亭兩鐵站" },
+        { stationId: "tra_hd", distKm: 0.4, bikeMin: 2, role: "both", note: "猴硐兩鐵站，往不厭亭／102 縣道" },
+        { stationId: "tra_sx", distKm: 0.4, bikeMin: 2, role: "both", note: "雙溪兩鐵站，往不厭亭／雙泰" },
+        { stationId: "tra_sz", distKm: 0.6, bikeMin: 3, role: "both", note: "汐止兩鐵站，往五分山／汐平" },
+        { stationId: "tra_kl", distKm: 0.5, bikeMin: 3, role: "retreat", note: "基隆兩鐵站，北海岸／東北角撤退" },
         { stationId: "tp_bl23", distKm: 1.5, bikeMin: 7, role: "both", note: "務必走藍線 BL23，接南深路／汐止極順" },
         { stationId: "tp_g19", distKm: 0.4, bikeMin: 2, role: "both", note: "轉乘臺鐵松山兩鐵或沿彩虹橋往汐止" }
       ],
@@ -1005,6 +1009,7 @@
         { id: "tc_g03", name: "松竹站", code: "G03", note: "轉臺鐵松竹／往東豐" },
         { id: "tc_g06", name: "文心崇德站", code: "G06", note: "台中市區接駁" },
         { id: "tc_g09", name: "市政府站", code: "G09", note: "往望高寮方向" },
+        { id: "tc_g15", name: "大慶站", code: "G15", note: "轉臺鐵大慶兩鐵" },
         { id: "tc_g16", name: "烏日站", code: "G16", note: "高鐵臺中站替代" },
         { id: "tc_g17", name: "高鐵臺中站（中捷）", code: "G17", restricted: true, note: "禁未裝袋整車" }
       ]
@@ -1071,41 +1076,50 @@
       color: "#1d4ed8",
       bgTint: "#eff4ff",
       stations: [
-        { id: "tra_tp", name: "臺鐵 臺北車站", code: "TRA", restricted: true, note: "無兩鐵人車同行（須裝袋）" },
-        { id: "tra_wh", name: "臺鐵 萬華站", code: "TRA", note: "兩鐵開放大站" },
-        { id: "tra_ss", name: "臺鐵 松山站", code: "TRA", note: "兩鐵開放大站" },
-        { id: "tra_nk", name: "臺鐵 南港站", code: "TRA", note: "兩鐵開放大站" },
-        { id: "tra_bq", name: "臺鐵 板橋站", code: "TRA", note: "耶誕城週末暫停兩鐵" },
-        { id: "tra_sl", name: "臺鐵 樹林站", code: "TRA", note: "兩鐵開放" },
-        { id: "tra_sz", name: "臺鐵 汐止站", code: "TRA", note: "往五分山／汐平" },
-        { id: "tra_kl", name: "臺鐵 基隆站", code: "TRA", note: "北海岸回程兩鐵" },
-        { id: "tra_rf", name: "臺鐵 瑞芳站", code: "TRA", note: "九份／不厭亭／平溪" },
-        { id: "tra_fl", name: "臺鐵 福隆站", code: "TRA", note: "舊草嶺環線起點" },
-        { id: "tra_tc_yl", name: "臺鐵 頭城站", code: "TRA", note: "宜蘭北海濱" },
-        { id: "tra_jx", name: "臺鐵 礁溪站", code: "TRA", note: "北宜／溫泉撤退" },
-        { id: "tra_yl", name: "臺鐵 宜蘭站", code: "TRA", note: "兩鐵開放" },
-        { id: "tra_ld", name: "臺鐵 羅東站", code: "TRA", note: "冬山河／太平山" },
-        { id: "tra_sax", name: "臺鐵 蘇澳新站", code: "TRA", note: "蘇花撤退重要站" },
-        { id: "tra_ty", name: "臺鐵 桃園站", code: "TRA", note: "兩鐵開放" },
-        { id: "tra_yg", name: "臺鐵 鶯歌站", code: "TRA", note: "大漢溪／三峽" },
-        { id: "tra_hc", name: "臺鐵 新竹站", code: "TRA", note: "17 公里／宇老" },
-        { id: "tra_ml", name: "臺鐵 苗栗站", code: "TRA", note: "台 3 線／勝興" },
-        { id: "tra_fy", name: "臺鐵 豐原站", code: "TRA", note: "東豐＋后豐綠廊" },
-        { id: "tra_hl_tc", name: "臺鐵 后里站", code: "TRA", note: "后豐鐵馬道北端" },
-        { id: "tra_tc", name: "臺鐵 臺中站", code: "TRA", note: "136／大坑／中市" },
-        { id: "tra_nwr", name: "臺鐵 新烏日站", code: "TRA", note: "高鐵轉臺鐵兩鐵" },
-        { id: "tra_ch", name: "臺鐵 彰化站", code: "TRA", note: "松柏嶺／八卦山" },
-        { id: "tra_cy", name: "臺鐵 嘉義站", code: "TRA", note: "梅山 36 彎／阿里山" },
-        { id: "tra_tn", name: "臺鐵 臺南站", code: "TRA", note: "安平／黃金海岸" },
-        { id: "tra_xzy", name: "臺鐵 新左營站", code: "TRA", note: "兩鐵開放" },
-        { id: "tra_kh", name: "臺鐵 高雄站", code: "TRA", note: "兩鐵開放" },
-        { id: "tra_pt", name: "臺鐵 屏東站", code: "TRA", note: "兩鐵開放" },
-        { id: "tra_cz", name: "臺鐵 潮州站", code: "TRA", note: "大鵬灣／南迴" },
-        { id: "tra_fl_pt", name: "臺鐵 枋寮站", code: "TRA", note: "墾丁／壽卡兩鐵起點" },
-        { id: "tra_hl", name: "臺鐵 花蓮站", code: "TRA", note: "七星潭／太魯閣／蘇花" },
-        { id: "tra_yli", name: "臺鐵 玉里站", code: "TRA", note: "縣道 193 縱谷" },
-        { id: "tra_cs", name: "臺鐵 池上站", code: "TRA", note: "伯朗大道" },
-        { id: "tra_tt", name: "臺鐵 臺東站", code: "TRA", note: "花東／東海岸終點" }
+        { id: "tra_tp", name: "臺鐵 臺北車站", code: "TRA", traCode: "1000", restricted: true, note: "無兩鐵人車同行（須裝袋）" },
+        { id: "tra_wh", name: "臺鐵 萬華站", code: "TRA", traCode: "1010", note: "兩鐵開放大站" },
+        { id: "tra_ss", name: "臺鐵 松山站", code: "TRA", traCode: "0990", note: "兩鐵開放大站" },
+        { id: "tra_nk", name: "臺鐵 南港站", code: "TRA", traCode: "0980", note: "兩鐵開放大站" },
+        { id: "tra_bq", name: "臺鐵 板橋站", code: "TRA", traCode: "1020", note: "耶誕城週末暫停兩鐵" },
+        { id: "tra_sl", name: "臺鐵 樹林站", code: "TRA", traCode: "1040", note: "兩鐵開放" },
+        { id: "tra_sz", name: "臺鐵 汐止站", code: "TRA", traCode: "0960", note: "往五分山／汐平" },
+        { id: "tra_qd", name: "臺鐵 七堵站", code: "TRA", traCode: "0930", note: "兩鐵開放／東部轉乘大站" },
+        { id: "tra_kl", name: "臺鐵 基隆站", code: "TRA", traCode: "0900", note: "北海岸回程兩鐵" },
+        { id: "tra_rf", name: "臺鐵 瑞芳站", code: "TRA", traCode: "7360", note: "九份／不厭亭／平溪" },
+        { id: "tra_hd", name: "臺鐵 猴硐站", code: "TRA", traCode: "7350", note: "不厭亭／102 縣道起點" },
+        { id: "tra_sx", name: "臺鐵 雙溪站", code: "TRA", traCode: "7310", note: "不厭亭／雙泰產業道路" },
+        { id: "tra_fl", name: "臺鐵 福隆站", code: "TRA", traCode: "7290", note: "舊草嶺環線起點" },
+        { id: "tra_tc_yl", name: "臺鐵 頭城站", code: "TRA", traCode: "7230", note: "宜蘭北海濱" },
+        { id: "tra_jx", name: "臺鐵 礁溪站", code: "TRA", traCode: "7210", note: "北宜／溫泉撤退" },
+        { id: "tra_yl", name: "臺鐵 宜蘭站", code: "TRA", traCode: "7190", note: "兩鐵開放" },
+        { id: "tra_ld", name: "臺鐵 羅東站", code: "TRA", traCode: "7160", note: "冬山河／太平山" },
+        { id: "tra_sax", name: "臺鐵 蘇澳新站", code: "TRA", traCode: "7130", note: "蘇花撤退重要站" },
+        { id: "tra_yg", name: "臺鐵 鶯歌站", code: "TRA", traCode: "1070", note: "大漢溪／三峽" },
+        { id: "tra_ty", name: "臺鐵 桃園站", code: "TRA", traCode: "1080", note: "兩鐵開放" },
+        { id: "tra_zl", name: "臺鐵 中壢站", code: "TRA", traCode: "1100", note: "兩鐵開放／往新屋永安" },
+        { id: "tra_hc", name: "臺鐵 新竹站", code: "TRA", traCode: "1210", note: "17 公里／宇老" },
+        { id: "tra_ml", name: "臺鐵 苗栗站", code: "TRA", traCode: "3160", note: "台 3 線／勝興" },
+        { id: "tra_hl_tc", name: "臺鐵 后里站", code: "TRA", traCode: "3220", note: "后豐鐵馬道北端" },
+        { id: "tra_fy", name: "臺鐵 豐原站", code: "TRA", traCode: "3230", note: "東豐＋后豐綠廊" },
+        { id: "tra_sz_tc", name: "臺鐵 松竹站", code: "TRA", traCode: "3270", note: "中捷 G03 共構轉乘" },
+        { id: "tra_tc", name: "臺鐵 臺中站", code: "TRA", traCode: "3300", note: "136／大坑／中市" },
+        { id: "tra_dq_tc", name: "臺鐵 大慶站", code: "TRA", traCode: "3320", note: "中捷 G15 共構轉乘" },
+        { id: "tra_nwr", name: "臺鐵 新烏日站", code: "TRA", traCode: "3340", note: "高鐵轉臺鐵兩鐵" },
+        { id: "tra_ch", name: "臺鐵 彰化站", code: "TRA", traCode: "3360", note: "松柏嶺／八卦山" },
+        { id: "tra_cy", name: "臺鐵 嘉義站", code: "TRA", traCode: "4080", note: "梅山 36 彎／阿里山" },
+        { id: "tra_tn", name: "臺鐵 臺南站", code: "TRA", traCode: "4220", note: "安平／黃金海岸" },
+        { id: "tra_qt_kh", name: "臺鐵 橋頭站", code: "TRA", traCode: "4320", note: "高捷 R23 共構兩鐵" },
+        { id: "tra_xzy", name: "臺鐵 新左營站", code: "TRA", traCode: "4340", note: "兩鐵開放" },
+        { id: "tra_kh", name: "臺鐵 高雄站", code: "TRA", traCode: "4400", note: "兩鐵開放" },
+        { id: "tra_pt", name: "臺鐵 屏東站", code: "TRA", traCode: "5000", note: "兩鐵開放" },
+        { id: "tra_cz", name: "臺鐵 潮州站", code: "TRA", traCode: "5050", note: "大鵬灣／南迴" },
+        { id: "tra_fl_pt", name: "臺鐵 枋寮站", code: "TRA", traCode: "5120", note: "墾丁／壽卡兩鐵起點" },
+        { id: "tra_xc", name: "臺鐵 新城（太魯閣）站", code: "TRA", traCode: "7030", note: "太魯閣／崇德海濱" },
+        { id: "tra_hl", name: "臺鐵 花蓮站", code: "TRA", traCode: "7000", note: "七星潭／太魯閣／蘇花" },
+        { id: "tra_yli", name: "臺鐵 玉里站", code: "TRA", traCode: "6110", note: "縣道 193 縱谷" },
+        { id: "tra_cs", name: "臺鐵 池上站", code: "TRA", traCode: "6070", note: "伯朗大道" },
+        { id: "tra_gs", name: "臺鐵 關山站", code: "TRA", traCode: "6050", note: "關山環鎮自行車道" },
+        { id: "tra_tt", name: "臺鐵 臺東站", code: "TRA", traCode: "6000", note: "花東／東海岸終點" }
       ]
     },
     {
@@ -1403,6 +1417,137 @@
     kh_c21: [{ targetId: "kh_r12", distKm: 2.6, bikeMin: 12, note: "改搭高捷紅線後驛站（避開凹子底/巨蛋）" }]
   };
 
+  // Structured MRT <-> TRA bike-friendly interchange hubs across Taiwan
+  var MRT_TRA_INTERCHANGES = [
+    // Northern Taiwan (Taipei Metro <-> TRA)
+    {
+      region: "north",
+      mrtGroups: ["tp_r", "tp_bl", "tp_g", "tp_o"],
+      mrtId: "tp_g19",
+      traId: "tra_ss",
+      name: "松山站",
+      transferMinUnbagged: 15,
+      transferMinBagged: 10,
+      baggedOnly: false,
+      note: "北捷綠線 G19 ↔ 臺鐵松山兩鐵大站（往汐止／福隆／宜蘭／花東最順）"
+    },
+    {
+      region: "north",
+      mrtGroups: ["tp_r", "tp_bl", "tp_g", "tp_o"],
+      mrtId: "tp_bl22",
+      traId: "tra_nk",
+      name: "南港站",
+      transferMinUnbagged: 15,
+      transferMinBagged: 10,
+      baggedOnly: false,
+      note: "北捷藍線 BL22 ↔ 臺鐵南港兩鐵大站（三鐵共構無障礙電梯順）"
+    },
+    {
+      region: "north",
+      mrtGroups: ["tp_r", "tp_bl", "tp_g", "tp_o"],
+      mrtId: "tp_bl07",
+      traId: "tra_bq",
+      name: "板橋站",
+      transferMinUnbagged: 16,
+      transferMinBagged: 11,
+      baggedOnly: false,
+      christmaslandRestricted: true,
+      note: "北捷藍線 BL07 ↔ 臺鐵板橋兩鐵大站（往桃園／新竹／中南部順，耶誕城五六日暫停整車）"
+    },
+    {
+      region: "north",
+      mrtGroups: ["tp_r", "tp_bl", "tp_g", "tp_o"],
+      mrtId: "tp_bl10",
+      traId: "tra_wh",
+      name: "龍山寺／萬華站",
+      transferMinUnbagged: 18,
+      transferMinBagged: 13,
+      baggedOnly: false,
+      note: "北捷藍線 BL10 牽行約 500m 至臺鐵萬華站（兩鐵開放，耶誕城期間替代板橋）"
+    },
+    {
+      region: "north",
+      mrtGroups: ["tp_r", "tp_bl", "tp_g", "tp_o"],
+      mrtId: "tp_bl12",
+      traId: "tra_tp",
+      name: "臺北車站",
+      transferMinUnbagged: 999,
+      transferMinBagged: 12,
+      baggedOnly: true,
+      note: "僅限裝入攜車袋（≤ 150/220 cm）轉乘臺鐵各級列車"
+    },
+    // Central Taiwan (Taichung MRT <-> TRA)
+    {
+      region: "central",
+      mrtGroups: ["tc_g"],
+      mrtId: "tc_g03",
+      traId: "tra_sz_tc",
+      name: "松竹站",
+      transferMinUnbagged: 14,
+      transferMinBagged: 10,
+      baggedOnly: false,
+      note: "中捷綠線 G03 ↔ 臺鐵松竹站（北上豐原／后里最順）"
+    },
+    {
+      region: "central",
+      mrtGroups: ["tc_g"],
+      mrtId: "tc_g15",
+      traId: "tra_dq_tc",
+      name: "大慶站",
+      transferMinUnbagged: 14,
+      transferMinBagged: 10,
+      baggedOnly: false,
+      note: "中捷綠線 G15 ↔ 臺鐵大慶站（往彰化／南部順）"
+    },
+    {
+      region: "central",
+      mrtGroups: ["tc_g"],
+      mrtId: "tc_g17",
+      traId: "tra_nwr",
+      name: "高鐵臺中／新烏日站",
+      transferMinUnbagged: 999,
+      transferMinBagged: 11,
+      baggedOnly: true,
+      note: "中捷 G17 禁未裝袋整車，裝入攜車袋可轉臺鐵新烏日站"
+    },
+    // Southern Taiwan (Kaohsiung MRT <-> TRA)
+    {
+      region: "south",
+      mrtGroups: ["kh_kr", "kh_ko"],
+      mrtId: "kh_r23",
+      traId: "tra_qt_kh",
+      name: "橋頭火車站",
+      transferMinUnbagged: 14,
+      transferMinBagged: 10,
+      baggedOnly: false,
+      note: "高捷紅線 R23 ↔ 臺鐵橋頭站（可未裝袋整車轉乘）"
+    },
+    {
+      region: "south",
+      mrtGroups: ["kh_kr", "kh_ko"],
+      mrtId: "kh_r16",
+      traId: "tra_xzy",
+      name: "左營／新左營站",
+      transferMinUnbagged: 16,
+      transferMinBagged: 11,
+      baggedOnly: true,
+      khFoldAllowed: true,
+      note: "高捷 R16 2026 新制禁未收折整車；裝袋或非電動折疊車收折後可轉臺鐵新左營"
+    },
+    {
+      region: "south",
+      mrtGroups: ["kh_kr", "kh_ko"],
+      mrtId: "kh_r11",
+      traId: "tra_kh",
+      name: "高雄車站",
+      transferMinUnbagged: 15,
+      transferMinBagged: 10,
+      baggedOnly: true,
+      khFoldAllowed: true,
+      note: "高捷 R11 2026 新制禁未收折整車；裝袋或非電動折疊車收折後可轉臺鐵高雄"
+    }
+  ];
+
   // Lookup helper for station by ID
   function findStationById(id) {
     for (var i = 0; i < STATION_GROUPS.length; i++) {
@@ -1428,6 +1573,7 @@
     STATION_GROUPS: STATION_GROUPS,
     STATION_NEAREST_ALTS: STATION_NEAREST_ALTS,
     BIKE_LINE_TRANSFERS: BIKE_LINE_TRANSFERS,
+    MRT_TRA_INTERCHANGES: MRT_TRA_INTERCHANGES,
     findStationById: findStationById
   };
 })(window);

@@ -757,6 +757,15 @@
         });
         if (matchedOwn) activeAccess = matchedOwn;
       }
+      // If event location or first stop explicitly names one of the hub's usable stations (e.g. 瑞芳火車站, 汐止, 宜蘭)
+      if (!activeAccess) {
+        var locHay = [eventState.location, firstStop].filter(Boolean).join(" ");
+        var namedAccess = startUsablePool.find(function (x) {
+          var core = cleanStationCoreName(x.target.station.name);
+          return core && core.length >= 2 && locHay.indexOf(core) !== -1;
+        });
+        if (namedAccess) activeAccess = namedAccess;
+      }
       if (!activeAccess) {
         activeAccess =
           startUsablePool.find(function (x) { return x.role === "access" || x.role === "both"; }) ||
@@ -919,6 +928,485 @@
     return 35;
   }
 
+  var FIRST_TRAIN_MAP = {
+    tp_mrt: 360, nt_lrt: 360, nt_circular: 360, ty_mrt: 330,
+    tc_mrt: 360, kh_mrt: 360, kh_lrt: 390, tra: 300, thsr: 360
+  };
+
+  function isBanqiaoChristmasland(isoDate) {
+    if (!isoDate) return false;
+    var mmdd = isoDate.slice(5);
+    if (mmdd < "11-13" || mmdd > "12-27") return false;
+    var dt = parseIsoDateLocal(isoDate);
+    if (!dt) return false;
+    var dow = dt.getDay();
+    return dow === 5 || dow === 6 || dow === 0;
+  }
+
+  function checkMrtWindow(opId, bikeType, dayType, boardMin) {
+    var op = DATA.OPERATORS[opId];
+    var isBagged = bikeType === "folded_bag" || bikeType === "dismantled_bag";
+    var firstTrainMin = FIRST_TRAIN_MAP[opId] != null ? FIRST_TRAIN_MAP[opId] : 360;
+    var wrapped = ((boardMin % 1440) + 1440) % 1440;
+    if (wrapped >= 60 && wrapped < firstTrainMin) {
+      return {
+        ok: false,
+        reason: "early_first_train",
+        firstTrainClock: formatClock(firstTrainMin),
+        message: "須於 " + formatClock(boardMin) + " 進" + (op ? op.shortName : "捷運") + "，早於首班車（約 " + formatClock(firstTrainMin) + "）"
+      };
+    }
+    if (op && !isBagged && opId !== "tra" && opId !== "thsr") {
+      var isKhFoldFree = opId === "kh_mrt" && bikeType === "folded_unbagged";
+      var windows = dayType.isHoliday ? op.holidayWindows : op.weekdayWindows;
+      if (!isKhFoldFree && windows && windows.length && !isMinuteInWindows(wrapped, windows)) {
+        return {
+          ok: false,
+          reason: "outside_window",
+          firstTrainClock: formatClock(firstTrainMin),
+          message: formatClock(boardMin) + " 非" + op.shortName + (dayType.isHoliday ? "假日" : "平日") + "未裝袋開放時段（開放：" + windows.map(function (w) { return w.label; }).join("、") + "）"
+        };
+      }
+    }
+    return {
+      ok: true,
+      reason: "ok",
+      firstTrainClock: formatClock(firstTrainMin),
+      message: formatClock(boardMin) + " 在" + (op ? op.shortName : "捷運") + (isBagged ? "裝袋全時段" : (dayType.isHoliday ? "假日開放" : "平日離峰開放")) + "時段內"
+    };
+  }
+
+  function getTraStationIdxMap(tt) {
+    var map = {};
+    if (!tt || !tt.stations) return map;
+    for (var i = 0; i < tt.stations.length; i++) {
+      map[tt.stations[i].id] = i;
+    }
+    return map;
+  }
+
+  function queryTraTrainsForDate(isoDate, fromTraId, toTraId, bikeType) {
+    var tt = global.BIKE_TRA_TIMETABLE;
+    if (!tt || !tt.trains || !tt.stations) {
+      return { available: false, all: [], eligible: [], isExactDate: false, updatedAt: "" };
+    }
+    var idxMap = getTraStationIdxMap(tt);
+    var fromIdx = idxMap[fromTraId];
+    var toIdx = idxMap[toTraId];
+    if (fromIdx == null || toIdx == null || fromIdx === toIdx) {
+      return { available: false, all: [], eligible: [], isExactDate: false, updatedAt: tt.updatedAt || "" };
+    }
+
+    var dt = parseIsoDateLocal(isoDate);
+    var dow = dt ? dt.getDay() : 0;
+    var inRange = Boolean(isoDate && tt.dateRange && isoDate >= tt.dateRange[0] && isoDate <= tt.dateRange[1]);
+    var trainIdxs = (isoDate && tt.byDate && tt.byDate[isoDate])
+      ? tt.byDate[isoDate]
+      : (tt.byDow && tt.byDow[String(dow)]) || [];
+
+    var all = [];
+    for (var i = 0; i < trainIdxs.length; i++) {
+      var tr = tt.trains[trainIdxs[i]];
+      if (!tr) continue;
+      var stops = tr[3];
+      var depMin = null;
+      var arrMin = null;
+      var fromPos = -1;
+      for (var k = 0; k < stops.length; k += 3) {
+        if (stops[k] === fromIdx) {
+          fromPos = k;
+          depMin = stops[k + 2];
+        } else if (fromPos !== -1 && stops[k] === toIdx) {
+          arrMin = stops[k + 1];
+          break;
+        }
+      }
+      if (depMin == null || arrMin == null || arrMin <= depMin) continue;
+      all.push({
+        trainNo: tr[0],
+        classIdx: tr[1],
+        className: (tt.classes && tt.classes[tr[1]]) || "臺鐵",
+        bikeFlag: tr[2] === 1,
+        depMin: depMin,
+        arrMin: arrMin,
+        depClock: formatClock(depMin),
+        arrClock: formatClock(arrMin),
+        durationMin: arrMin - depMin,
+        isLocal: tr[1] <= 2
+      });
+    }
+
+    all.sort(function (a, b) { return a.depMin - b.depMin || a.arrMin - b.arrMin; });
+    var isBagged = bikeType === "folded_bag" || bikeType === "dismantled_bag";
+    var eligible = isBagged ? all.slice() : all.filter(function (t) { return t.bikeFlag; });
+
+    return {
+      available: true,
+      isExactDate: inRange,
+      dateNote: inRange
+        ? (isoDate + " 臺鐵官方班表")
+        : ("同星期定期班表參考（同步：" + (tt.updatedAt || "2026") + "）"),
+      updatedAt: tt.updatedAt || "",
+      dateRange: tt.dateRange || [],
+      all: all,
+      eligible: eligible
+    };
+  }
+
+  function getAllowedInterchanges(mrtGroupId, bikeType, isoDate) {
+    var list = DATA.MRT_TRA_INTERCHANGES || [];
+    var isBagged = bikeType === "folded_bag" || bikeType === "dismantled_bag";
+    var xmas = isBanqiaoChristmasland(isoDate);
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var hub = list[i];
+      if (!hub.mrtGroups || hub.mrtGroups.indexOf(mrtGroupId) === -1) continue;
+      if (hub.baggedOnly && !isBagged && !(hub.khFoldAllowed && bikeType === "folded_unbagged")) continue;
+      if (hub.christmaslandRestricted && !isBagged && xmas) continue;
+      var mrtTarget = DATA.findStationById ? DATA.findStationById(hub.mrtId) : null;
+      var traTarget = DATA.findStationById ? DATA.findStationById(hub.traId) : null;
+      if (!mrtTarget || !traTarget) continue;
+      out.push({
+        hub: hub,
+        mrtTarget: mrtTarget,
+        traTarget: traTarget,
+        transferMin: isBagged ? hub.transferMinBagged : hub.transferMinUnbagged
+      });
+    }
+    return out;
+  }
+
+  function queryReturnTraTrains(isoDate, fromTraId, toTraId, bikeType, earliestDepMin) {
+    if (!fromTraId || !toTraId || fromTraId === toTraId || earliestDepMin == null) return [];
+    var q = queryTraTrainsForDate(isoDate, fromTraId, toTraId, bikeType);
+    if (!q.available || !q.eligible.length) return [];
+    var out = [];
+    for (var i = 0; i < q.eligible.length; i++) {
+      if (q.eligible[i].depMin >= earliestDepMin) {
+        out.push(q.eligible[i]);
+        if (out.length >= 3) break;
+      }
+    }
+    return out;
+  }
+
+  function buildTraConnectionPlan(eventState, advice, opts) {
+    if (eventState.isAllDay) return null;
+    if (!global.BIKE_TRA_TIMETABLE) return null;
+    var startMin = PARSER.timeToMin(eventState.startTime);
+    var endMin = PARSER.timeToMin(eventState.endTime);
+    if (startMin == null) return null;
+    var plan = advice.usablePlan;
+    if (!plan) return null;
+
+    var fromStation = plan.effectiveBoarding || plan.activeAccess;
+    var toStation = plan.activeAccess || plan.effectiveBoarding;
+    if (!fromStation || !toStation) return null;
+    if (fromStation.target.station.id === toStation.target.station.id) return null;
+
+    var fromOp = fromStation.target.group.operator;
+    var toOp = toStation.target.group.operator;
+    var fromIsTra = fromOp === "tra";
+    var toIsTra = toOp === "tra";
+    if (!fromIsTra && !toIsTra) return null;
+
+    var isBagged = advice.bikeType === "folded_bag" || advice.bikeType === "dismantled_bag";
+    var isoDate = eventState.startDate;
+    var altBridgeMin = fromStation.substitutedFrom ? (fromStation.bikeMin || 0) : 0;
+    var lastMileMin = (toStation.bikeMin > 0 && !toStation.fromBoarding) ? toStation.bikeMin : 0;
+    var lastMileKm = lastMileMin > 0 ? toStation.distKm : 0;
+    var traExitMin = 5;
+    var traBoardBuf = isBagged ? 10 : 15;
+    var selectedKey = (opts && opts.selectedTrainKey) || "";
+    var earliestAllowedDep = startMin >= 360 ? 240 : 0; // avoid 01:00 overnight trains for daytime rides
+
+    var mode = (fromIsTra && toIsTra) ? "tra_direct" : (!fromIsTra && toIsTra ? "mrt_to_tra" : "tra_to_mrt");
+    var candidates = [];
+    var baggedHint = null;
+    var dateNote = "";
+    var isExactDate = false;
+    var updatedAt = global.BIKE_TRA_TIMETABLE.updatedAt || "";
+
+    if (mode === "tra_direct") {
+      var qDirect = queryTraTrainsForDate(isoDate, fromStation.target.station.id, toStation.target.station.id, advice.bikeType);
+      if (!qDirect.available) return null;
+      dateNote = qDirect.dateNote;
+      isExactDate = qDirect.isExactDate;
+
+      var latestArr = startMin - lastMileMin - traExitMin;
+      var onTime = qDirect.eligible.filter(function (t) { return t.depMin >= earliestAllowedDep && t.arrMin <= latestArr; });
+      var afterList = qDirect.eligible.filter(function (t) { return t.depMin >= earliestAllowedDep && t.arrMin > latestArr; });
+
+      // Pick up to 3 best on-time trains (latest departures) + 1 next train if helpful
+      var picked = onTime.slice(-3);
+      if (afterList.length && (picked.length < 3 || !onTime.length)) {
+        picked.push(afterList[0]);
+      }
+
+      for (var d = 0; d < picked.length; d++) {
+        var tr = picked[d];
+        var arriveMeetupMin = tr.arrMin + traExitMin + lastMileMin;
+        var slackMin = startMin - arriveMeetupMin;
+        var boardMin = tr.depMin - traBoardBuf;
+        var departMin = boardMin - altBridgeMin;
+        var key = fromStation.target.station.id + ":" + tr.trainNo;
+        candidates.push({
+          key: key,
+          mode: mode,
+          train: tr,
+          hub: null,
+          traFromTarget: fromStation.target,
+          traToTarget: toStation.target,
+          mrtMin: 0,
+          mrtBoardBuf: 0,
+          hubTransferMin: 0,
+          traBoardBuf: traBoardBuf,
+          traExitMin: traExitMin,
+          departMin: departMin,
+          boardMin: boardMin,
+          exitMin: tr.arrMin + traExitMin,
+          arriveMeetupMin: arriveMeetupMin,
+          slackMin: slackMin,
+          onTime: slackMin >= 0,
+          feasible: slackMin >= 0,
+          mrtCheck: { ok: true, message: "" },
+          score: (slackMin >= 0 ? 10000 : -5000) + departMin
+        });
+      }
+
+      if (!isBagged && !onTime.length) {
+        var baggedOnTime = qDirect.all.filter(function (t) { return !t.bikeFlag && t.depMin >= earliestAllowedDep && t.arrMin <= latestArr; });
+        if (baggedOnTime.length) {
+          var bt = baggedOnTime[baggedOnTime.length - 1];
+          baggedHint = "若改裝攜車袋，可搭 " + bt.trainNo + " 次" + bt.className + "（" + bt.depClock + " → " + bt.arrClock + "）準時抵達。";
+        }
+      }
+    } else if (mode === "mrt_to_tra") {
+      var hubsM2T = getAllowedInterchanges(fromStation.target.group.id, advice.bikeType, isoDate);
+      if (!hubsM2T.length) return null;
+      var latestArrM2T = startMin - lastMileMin - traExitMin;
+      var rawOpts = [];
+      var baggedBest = null;
+
+      for (var h = 0; h < hubsM2T.length; h++) {
+        var item = hubsM2T[h];
+        var qH = queryTraTrainsForDate(isoDate, item.hub.traId, toStation.target.station.id, advice.bikeType);
+        if (!qH.available) continue;
+        dateNote = qH.dateNote;
+        isExactDate = qH.isExactDate;
+
+        var sameAsHubMrt = fromStation.target.station.id === item.mrtTarget.station.id;
+        var mrtTfInfo = sameAsHubMrt ? null : resolveTransferInfo(fromStation.target.group.id, item.mrtTarget.group.id, advice.bikeType);
+        var mrtMin = sameAsHubMrt ? 0 : estimateTransitMinutes(fromStation.target, item.mrtTarget, mrtTfInfo);
+        var mrtBoardBuf = sameAsHubMrt ? 0 : (isBagged ? 5 : 8);
+        var hubTransferMin = item.transferMin;
+
+        var hubOnTime = qH.eligible.filter(function (t) { return t.depMin >= earliestAllowedDep && t.arrMin <= latestArrM2T; });
+        var hubAfter = qH.eligible.filter(function (t) { return t.depMin >= earliestAllowedDep && t.arrMin > latestArrM2T; });
+        var poolH = hubOnTime.slice(-3);
+        if (hubAfter.length) poolH.push(hubAfter[0]);
+
+        for (var j = 0; j < poolH.length; j++) {
+          var trH = poolH[j];
+          var mrtArrHubMin = trH.depMin - hubTransferMin;
+          var mrtRideDepMin = mrtArrHubMin - mrtMin;
+          var mrtBoardMin = mrtRideDepMin - mrtBoardBuf;
+          var departMinH = mrtBoardMin - altBridgeMin;
+          var arriveMeetupMinH = trH.arrMin + traExitMin + lastMileMin;
+          var slackMinH = startMin - arriveMeetupMinH;
+          var mrtCheck = sameAsHubMrt
+            ? { ok: true, reason: "ok", message: "已於 " + item.hub.name + "，免搭捷運直接轉乘臺鐵" }
+            : checkMrtWindow(fromOp, advice.bikeType, advice.dayType, mrtBoardMin);
+
+          var feasible = slackMinH >= 0 && mrtCheck.ok;
+          var sameLineBonus = fromStation.target.group.id === item.mrtTarget.group.id ? 6 : 0;
+          var score = (feasible ? 20000 : (slackMinH >= 0 ? 5000 : (mrtCheck.ok ? 2000 : -5000))) + departMinH + sameLineBonus;
+
+          rawOpts.push({
+            key: item.hub.traId + ":" + trH.trainNo,
+            mode: mode,
+            train: trH,
+            hub: item,
+            mrtTfInfo: mrtTfInfo,
+            traFromTarget: item.traTarget,
+            traToTarget: toStation.target,
+            sameAsHubMrt: sameAsHubMrt,
+            mrtMin: mrtMin,
+            mrtBoardBuf: mrtBoardBuf,
+            hubTransferMin: hubTransferMin,
+            traBoardBuf: 0,
+            traExitMin: traExitMin,
+            departMin: departMinH,
+            boardMin: mrtBoardMin,
+            mrtRideDepMin: mrtRideDepMin,
+            mrtArrHubMin: mrtArrHubMin,
+            exitMin: trH.arrMin + traExitMin,
+            arriveMeetupMin: arriveMeetupMinH,
+            slackMin: slackMinH,
+            onTime: slackMinH >= 0,
+            feasible: feasible,
+            mrtCheck: mrtCheck,
+            score: score
+          });
+        }
+
+        if (!isBagged && !hubOnTime.length) {
+          var bagList = qH.all.filter(function (t) { return !t.bikeFlag && t.depMin >= earliestAllowedDep && t.arrMin <= latestArrM2T; });
+          if (bagList.length) {
+            var bLast = bagList[bagList.length - 1];
+            if (!baggedBest || bLast.depMin > baggedBest.train.depMin) {
+              baggedBest = { hubName: item.hub.name, train: bLast };
+            }
+          }
+        }
+      }
+
+      if (baggedBest) {
+        baggedHint = "若改裝攜車袋，可於" + baggedBest.hubName + "改搭 " + baggedBest.train.trainNo + " 次" + baggedBest.train.className + "（" + baggedBest.train.depClock + " → " + baggedBest.train.arrClock + "）。";
+      }
+
+      // Deduplicate by trainNo (keep highest-scoring hub for each train), then keep top 4 options sorted by departure time
+      var bestByTrain = {};
+      for (var r = 0; r < rawOpts.length; r++) {
+        var ro = rawOpts[r];
+        if (!bestByTrain[ro.train.trainNo] || ro.score > bestByTrain[ro.train.trainNo].score) {
+          bestByTrain[ro.train.trainNo] = ro;
+        }
+      }
+      var deduped = Object.keys(bestByTrain).map(function (k) { return bestByTrain[k]; });
+      deduped.sort(function (a, b) { return b.score - a.score; });
+      candidates = deduped.slice(0, 4).sort(function (a, b) { return a.train.depMin - b.train.depMin; });
+    } else if (mode === "tra_to_mrt") {
+      var hubsT2M = getAllowedInterchanges(toStation.target.group.id, advice.bikeType, isoDate);
+      if (!hubsT2M.length) return null;
+      var rawT2M = [];
+
+      for (var h2 = 0; h2 < hubsT2M.length; h2++) {
+        var item2 = hubsT2M[h2];
+        var qH2 = queryTraTrainsForDate(isoDate, fromStation.target.station.id, item2.hub.traId, advice.bikeType);
+        if (!qH2.available) continue;
+        dateNote = qH2.dateNote;
+        isExactDate = qH2.isExactDate;
+
+        var sameAsDestMrt = toStation.target.station.id === item2.mrtTarget.station.id;
+        var mrtTf2 = sameAsDestMrt ? null : resolveTransferInfo(item2.mrtTarget.group.id, toStation.target.group.id, advice.bikeType);
+        var mrtMin2 = sameAsDestMrt ? 0 : estimateTransitMinutes(item2.mrtTarget, toStation.target, mrtTf2);
+        var hubTransferMin2 = item2.transferMin;
+        var afterTraMin = hubTransferMin2 + mrtMin2 + lastMileMin;
+        var latestTraArr2 = startMin - afterTraMin;
+
+        var onTime2 = qH2.eligible.filter(function (t) { return t.depMin >= earliestAllowedDep && t.arrMin <= latestTraArr2; });
+        var after2 = qH2.eligible.filter(function (t) { return t.depMin >= earliestAllowedDep && t.arrMin > latestTraArr2; });
+        var pool2 = onTime2.slice(-3);
+        if (after2.length) pool2.push(after2[0]);
+
+        for (var j2 = 0; j2 < pool2.length; j2++) {
+          var tr2 = pool2[j2];
+          var mrtBoardMin2 = tr2.arrMin + hubTransferMin2 - 4;
+          var mrtExitMin2 = tr2.arrMin + hubTransferMin2 + mrtMin2;
+          var arriveMeetupMin2 = mrtExitMin2 + lastMileMin;
+          var slackMin2 = startMin - arriveMeetupMin2;
+          var traBoardMin2 = tr2.depMin - traBoardBuf;
+          var departMin2 = traBoardMin2 - altBridgeMin;
+          var mrtCheck2 = sameAsDestMrt
+            ? { ok: true, reason: "ok", message: "" }
+            : checkMrtWindow(toOp, advice.bikeType, advice.dayType, mrtBoardMin2);
+
+          var feasible2 = slackMin2 >= 0 && mrtCheck2.ok;
+          var score2 = (feasible2 ? 20000 : (slackMin2 >= 0 ? 5000 : -5000)) + departMin2;
+
+          rawT2M.push({
+            key: item2.hub.traId + ":" + tr2.trainNo,
+            mode: mode,
+            train: tr2,
+            hub: item2,
+            mrtTfInfo: mrtTf2,
+            traFromTarget: fromStation.target,
+            traToTarget: item2.traTarget,
+            sameAsDestMrt: sameAsDestMrt,
+            mrtMin: mrtMin2,
+            mrtBoardBuf: 0,
+            hubTransferMin: hubTransferMin2,
+            traBoardBuf: traBoardBuf,
+            traExitMin: 0,
+            departMin: departMin2,
+            boardMin: traBoardMin2,
+            mrtBoardMin: mrtBoardMin2,
+            exitMin: mrtExitMin2,
+            arriveMeetupMin: arriveMeetupMin2,
+            slackMin: slackMin2,
+            onTime: slackMin2 >= 0,
+            feasible: feasible2,
+            mrtCheck: mrtCheck2,
+            score: score2
+          });
+        }
+      }
+
+      var bestByTrain2 = {};
+      for (var r2 = 0; r2 < rawT2M.length; r2++) {
+        var ro2 = rawT2M[r2];
+        if (!bestByTrain2[ro2.train.trainNo] || ro2.score > bestByTrain2[ro2.train.trainNo].score) {
+          bestByTrain2[ro2.train.trainNo] = ro2;
+        }
+      }
+      var deduped2 = Object.keys(bestByTrain2).map(function (k) { return bestByTrain2[k]; });
+      deduped2.sort(function (a, b) { return b.score - a.score; });
+      candidates = deduped2.slice(0, 4).sort(function (a, b) { return a.train.depMin - b.train.depMin; });
+    }
+
+    // Choose active candidate (user-selected if valid, else highest score)
+    var active = null;
+    if (selectedKey && candidates.length) {
+      active = candidates.find(function (c) { return c.key === selectedKey; }) || null;
+    }
+    if (!active && candidates.length) {
+      active = candidates.reduce(function (best, cur) {
+        return (!best || cur.score > best.score) ? cur : best;
+      }, null);
+    }
+
+    // Query return TRA trains after the ride ends
+    var returnTrains = [];
+    var returnFromName = "";
+    var returnToName = "";
+    if (active && endMin != null) {
+      var retSt = plan.retreatStation || toStation;
+      var retBikeMin = (retSt && retSt.bikeMin > 0) ? retSt.bikeMin : 0;
+      if (mode === "tra_direct" && retSt && retSt.target.group.operator === "tra") {
+        returnTrains = queryReturnTraTrains(isoDate, retSt.target.station.id, fromStation.target.station.id, advice.bikeType, endMin + retBikeMin + 12);
+        returnFromName = cleanStationCoreName(retSt.target.station.name);
+        returnToName = cleanStationCoreName(fromStation.target.station.name);
+      } else if (mode === "mrt_to_tra" && active.hub && retSt && retSt.target.group.operator === "tra") {
+        returnTrains = queryReturnTraTrains(isoDate, retSt.target.station.id, active.hub.hub.traId, advice.bikeType, endMin + retBikeMin + 12);
+        returnFromName = cleanStationCoreName(retSt.target.station.name);
+        returnToName = cleanStationCoreName(active.hub.traTarget.station.name);
+      } else if (mode === "tra_to_mrt" && active.hub) {
+        var retMrtDur = active.mrtMin + active.hubTransferMin;
+        returnTrains = queryReturnTraTrains(isoDate, active.hub.hub.traId, fromStation.target.station.id, advice.bikeType, endMin + retBikeMin + retMrtDur);
+        returnFromName = cleanStationCoreName(active.hub.traTarget.station.name);
+        returnToName = cleanStationCoreName(fromStation.target.station.name);
+      }
+    }
+
+    return {
+      mode: mode,
+      isBagged: isBagged,
+      isExactDate: isExactDate,
+      dateNote: dateNote,
+      updatedAt: updatedAt,
+      candidates: candidates,
+      active: active,
+      baggedHint: baggedHint,
+      returnTrains: returnTrains,
+      returnFromName: returnFromName,
+      returnToName: returnToName,
+      officialUrl: isBagged
+        ? "https://www.trc.com.tw/tra-tip-web/tip/tip001/tip112/gobytime"
+        : "https://www.trc.com.tw/tra-tip-web/tip/tip00D/tipD11/view22"
+    };
+  }
+
   function buildDeparturePlan(eventState, advice) {
     if (eventState.isAllDay) return null;
     var startMin = PARSER.timeToMin(eventState.startTime);
@@ -933,8 +1421,80 @@
     var stops = parseRouteStops(eventState);
     var meetupName = eventState.location || stops[0] || "集合地點";
     var isBagged = advice.bikeType === "folded_bag" || advice.bikeType === "dismantled_bag";
-
     var altBridgeMin = (fromStation && fromStation.substitutedFrom) ? (fromStation.bikeMin || 0) : 0;
+    var lastMileMin = (toStation && toStation.bikeMin > 0 && !toStation.fromBoarding) ? toStation.bikeMin : 0;
+    var lastMileKm = lastMileMin > 0 ? toStation.distKm : 0;
+
+    // Real TRA / MRT+TRA timetable-anchored departure plan!
+    var traConn = advice.traConnection;
+    if (traConn && traConn.active) {
+      var act = traConn.active;
+      var tr = act.train;
+      var totalLeadMinT = startMin - act.departMin;
+      var traLabel = tr.trainNo + " 次" + tr.className + (tr.bikeFlag && !isBagged ? "（兩鐵）" : "");
+      var fromTraShort = cleanStationCoreName(act.traFromTarget.station.name);
+      var toTraShort = cleanStationCoreName(act.traToTarget.station.name);
+
+      var stepsT = [];
+      if (altBridgeMin > 0) stepsT.push({ label: "改騎至可用站", min: altBridgeMin, kind: "warn" });
+      if (act.mode === "tra_direct") {
+        stepsT.push({ label: isBagged ? "臺鐵候車" : "購兩鐵票/電梯", min: act.traBoardBuf, kind: "neutral" });
+        stepsT.push({ label: tr.trainNo + "次 " + tr.depClock + "→" + tr.arrClock, min: tr.durationMin, kind: "transit" });
+        if (lastMileMin > 0) stepsT.push({ label: "出站騎往集合點", min: lastMileMin + act.traExitMin, kind: "bike" });
+      } else if (act.mode === "mrt_to_tra") {
+        if (act.mrtMin > 0) {
+          stepsT.push({ label: "搭捷運至" + act.hub.hub.name, min: act.mrtMin + act.mrtBoardBuf, kind: "transit" });
+        }
+        stepsT.push({ label: act.hub.hub.name + "轉乘購票", min: act.hubTransferMin, kind: "neutral" });
+        stepsT.push({ label: tr.trainNo + "次 " + tr.depClock + "→" + tr.arrClock, min: tr.durationMin, kind: "transit" });
+        if (lastMileMin > 0) stepsT.push({ label: "出站騎往集合點", min: lastMileMin + act.traExitMin, kind: "bike" });
+      } else if (act.mode === "tra_to_mrt") {
+        stepsT.push({ label: isBagged ? "臺鐵候車" : "購兩鐵票/電梯", min: act.traBoardBuf, kind: "neutral" });
+        stepsT.push({ label: tr.trainNo + "次 " + tr.depClock + "→" + tr.arrClock, min: tr.durationMin, kind: "transit" });
+        stepsT.push({ label: act.hub.hub.name + "轉捷運", min: act.hubTransferMin, kind: "neutral" });
+        if (act.mrtMin > 0) stepsT.push({ label: "搭捷運至終點站", min: act.mrtMin, kind: "transit" });
+        if (lastMileMin > 0) stepsT.push({ label: "出站騎往集合點", min: lastMileMin, kind: "bike" });
+      }
+
+      var statusT = act.feasible ? "ok" : "no";
+      var msgT = "";
+      if (!act.onTime) {
+        msgT = "最近可搭 " + traLabel + "（" + fromTraShort + " " + tr.depClock + " → " + toTraShort + " " + tr.arrClock + "）將晚集合點約 " + Math.abs(act.slackMin) + " 分鐘。" + (traConn.baggedHint || "建議提早或改裝攜車袋。");
+      } else if (!act.mrtCheck.ok) {
+        msgT = "欲銜接 " + traLabel + "（" + fromTraShort + " " + tr.depClock + " 開），" + act.mrtCheck.message + "；建議直接騎至" + act.hub.hub.name + "搭車或選下方較晚班次。";
+      } else {
+        var slackText = act.slackMin > 0 ? "（提早 " + act.slackMin + " 分抵集合點）" : "（準時抵集合點）";
+        msgT = "銜接 " + traLabel + "（" + fromTraShort + " " + tr.depClock + " → " + toTraShort + " " + tr.arrClock + "）" + slackText;
+      }
+
+      return {
+        fromStation: fromStation,
+        toStation: toStation,
+        fromDisplay: formatStationTitle(fromStation.target.station),
+        toDisplay: formatStationTitle(toStation.target.station),
+        substitutedFromName: fromStation.substitutedFrom ? fromStation.substitutedFrom.name : "",
+        hasTransitRide: true,
+        hasTraSchedule: true,
+        traActive: act,
+        meetupName: meetupName,
+        meetupClock: formatClock(startMin),
+        departClock: formatClock(act.departMin),
+        boardClock: formatClock(act.boardMin),
+        exitClock: formatClock(act.exitMin),
+        arriveMeetupClock: formatClock(act.arriveMeetupMin),
+        altBridgeMin: altBridgeMin,
+        bufferMin: act.traBoardBuf || act.mrtBoardBuf,
+        transitMin: tr.durationMin + (act.mrtMin || 0) + (act.hubTransferMin || 0),
+        lastMileMin: lastMileMin,
+        lastMileKm: lastMileKm,
+        totalLeadMin: totalLeadMinT,
+        totalLeadText: formatDurationMin(totalLeadMinT),
+        steps: stepsT,
+        boardingStatus: statusT,
+        boardingMessage: msgT
+      };
+    }
+
     var hasTransitRide = Boolean(
       fromStation && toStation && fromStation.target.station.id !== toStation.target.station.id
     );
@@ -948,25 +1508,21 @@
       ? (isRail ? 15 : (isBagged ? 5 : 8))
       : 5;
 
-    var lastMileMin = (toStation && toStation.bikeMin > 0 && !toStation.fromBoarding) ? toStation.bikeMin : 0;
-    var lastMileKm = lastMileMin > 0 ? toStation.distKm : 0;
-
     var totalLeadMin = altBridgeMin + bufferMin + transitMin + lastMileMin;
     var departMin = startMin - totalLeadMin;
     var boardMin = startMin - (bufferMin + transitMin + lastMileMin);
     var exitMin = startMin - lastMileMin;
 
     // Check first train & bike-allowed boarding window at boardMin
-    var firstTrainMap = {
-      tp_mrt: 360, nt_lrt: 360, nt_circular: 360, ty_mrt: 330,
-      tc_mrt: 360, kh_mrt: 360, kh_lrt: 390, tra: 300, thsr: 360
-    };
-    var firstTrainMin = firstTrainMap[opId] != null ? firstTrainMap[opId] : 360;
+    var firstTrainMin = FIRST_TRAIN_MAP[opId] != null ? FIRST_TRAIN_MAP[opId] : 360;
     var wrappedBoardMin = ((boardMin % 1440) + 1440) % 1440;
 
     var boardingStatus = "ok";
     var boardingMessage = "";
-    if (hasTransitRide && wrappedBoardMin >= 60 && wrappedBoardMin < firstTrainMin) {
+    if (traConn && !traConn.active) {
+      boardingStatus = "no";
+      boardingMessage = "此區間目前查無" + (isBagged ? "直達臺鐵班次" : "開放兩鐵人車同行之直達班次") + "。" + (traConn.baggedHint || "建議改裝攜車袋或於臺鐵官網查轉乘班次。");
+    } else if (hasTransitRide && wrappedBoardMin >= 60 && wrappedBoardMin < firstTrainMin) {
       boardingStatus = "no";
       boardingMessage = "建議進站時間 " + formatClock(boardMin) + " 早於" + (op ? op.shortName : "軌道") + "首班車（約 " + formatClock(firstTrainMin) + "），可能趕不上集合，建議改直接騎往集合點或共乘。";
     } else if (op && !isBagged && opId !== "tra" && opId !== "thsr") {
@@ -1005,6 +1561,8 @@
       toDisplay: formatStationTitle(toStation.target.station),
       substitutedFromName: fromStation.substitutedFrom ? fromStation.substitutedFrom.name : "",
       hasTransitRide: hasTransitRide,
+      hasTraSchedule: false,
+      traActive: null,
       meetupName: meetupName,
       meetupClock: formatClock(startMin),
       departClock: formatClock(departMin),
@@ -1081,9 +1639,9 @@
       var hasWarmUp = !skippedFirstAsStation && filteredStops.length > 0 && activeAccess.bikeMin > 0;
       warmUpMin = hasWarmUp ? activeAccess.bikeMin : 0;
 
-      var exitClock = startMin != null
-        ? formatClock(hasWarmUp ? (startMin - warmUpMin) : startMin)
-        : "";
+      var exitClock = (depPlan && depPlan.hasTraSchedule && depPlan.exitClock)
+        ? depPlan.exitClock
+        : (startMin != null ? formatClock(hasWarmUp ? (startMin - warmUpMin) : startMin) : "");
 
       var accessSub = activeAccess.fromBoarding
         ? ("可攜車出發站・" + activeAccess.note)
@@ -1186,9 +1744,38 @@
       });
     }
 
-    // Transit summary banner (synced 100% with departurePlan!)
+    // Transit summary banner (synced 100% with departurePlan & real TRA timetable!)
     var transitBanner = null;
-    if (plan && plan.transitLeg) {
+    var traAct = (advice.traConnection && advice.traConnection.active) ? advice.traConnection.active : null;
+    if (traAct) {
+      var trInfo = traAct.train;
+      var fromStB = (plan && plan.effectiveBoarding) ? plan.effectiveBoarding : (depPlan && depPlan.fromStation);
+      var toStB = activeAccess || (depPlan && depPlan.toStation);
+      var trDesc = trInfo.trainNo + " 次" + trInfo.className + (trInfo.bikeFlag && !advice.traConnection.isBagged ? "（兩鐵）" : "");
+      var tfSummary = "";
+      if (traAct.mode === "tra_direct") {
+        tfSummary = "直達 " + trDesc + "：" + cleanStationCoreName(traAct.traFromTarget.station.name) + " " + trInfo.depClock + " 開 → " + cleanStationCoreName(traAct.traToTarget.station.name) + " " + trInfo.arrClock + " 抵（" + trInfo.durationMin + " 分）";
+      } else if (traAct.mode === "mrt_to_tra") {
+        tfSummary = "於「" + traAct.hub.hub.name + "」轉乘 " + trDesc + "（" + trInfo.depClock + " 開 → " + trInfo.arrClock + " 抵，含轉乘購票 " + traAct.hubTransferMin + " 分）";
+      } else {
+        tfSummary = "搭 " + trDesc + "（" + trInfo.depClock + " → " + trInfo.arrClock + "）於「" + traAct.hub.hub.name + "」轉捷運（" + traAct.hubTransferMin + " 分）";
+      }
+      transitBanner = {
+        fromName: formatStationTitle(fromStB.target.station),
+        fromBadge: fromStB.target.group.shortBadge,
+        fromColor: fromStB.target.group.color,
+        substitutedFromName: fromStB.substitutedFrom ? fromStB.substitutedFrom.name : "",
+        substitutedKm: fromStB.substitutedFrom ? fromStB.distKm : 0,
+        substitutedMin: fromStB.substitutedFrom ? fromStB.bikeMin : 0,
+        toName: formatStationTitle(toStB.target.station),
+        toBadge: toStB.target.group.shortBadge,
+        toColor: toStB.target.group.color,
+        transferText: tfSummary,
+        avoidNote: (plan && plan.transitLeg && plan.transitLeg.transfer && plan.transitLeg.transfer.avoidNote) || "",
+        estTransitMin: depPlan ? depPlan.transitMin : trInfo.durationMin,
+        suggestBoardClock: depPlan ? depPlan.boardClock : ""
+      };
+    } else if (plan && plan.transitLeg) {
       var tl = plan.transitLeg;
       var estTransitMin = (depPlan && depPlan.transitMin) ? depPlan.transitMin : (tl.transfer.estMin || 25);
       var suggestBoardClock = depPlan ? depPlan.boardClock : (startMin != null ? formatClock(startMin - warmUpMin - estTransitMin - 8) : "");
@@ -1253,11 +1840,25 @@
     var lines = [];
     lines.push("【大眾運輸攜車建議（" + advice.bikeTypeObj.shortLabel + "｜" + advice.dayType.reason + "）】");
     var dp = advice.departurePlan;
+    var traConn = advice.traConnection;
     if (dp) {
       var leadLine = "⏰ 建議出發時間：" + dp.departClock + "（從 " + (dp.substitutedFromName || dp.fromDisplay) + " 出發，共提前 " + dp.totalLeadText + "，準時 " + dp.meetupClock + " 抵「" + dp.meetupName + "」）";
       lines.push(leadLine);
       if (dp.steps && dp.steps.length) {
         lines.push("  時間估算：" + dp.steps.map(function (s) { return s.label + " " + s.min + " 分"; }).join(" ＋ "));
+      }
+    }
+    if (traConn && traConn.active) {
+      var ta = traConn.active;
+      var t = ta.train;
+      var tName = t.trainNo + " 次" + t.className + (t.bikeFlag && !traConn.isBagged ? "（兩鐵）" : "");
+      lines.push("🚆 銜接臺鐵班次：" + tName + "｜" + cleanStationCoreName(ta.traFromTarget.station.name) + " " + t.depClock + " 開 → " + cleanStationCoreName(ta.traToTarget.station.name) + " " + t.arrClock + " 抵（" + t.durationMin + " 分）");
+      if (ta.hub) {
+        lines.push("  轉乘樞紐：" + ta.hub.hub.name + "（預留轉乘購票 " + ta.hubTransferMin + " 分）");
+      }
+      if (traConn.returnTrains && traConn.returnTrains.length) {
+        var retStr = traConn.returnTrains.map(function (rt) { return rt.trainNo + "次 " + rt.depClock + "→" + rt.arrClock; }).join("、");
+        lines.push("  回程班次（" + traConn.returnFromName + "→" + traConn.returnToName + "）：" + retStr);
       }
     }
     var plan = advice.usablePlan;
@@ -1270,7 +1871,7 @@
         lines.push("▸ 可攜車上車站：[" + eb.target.group.shortBadge + "] " + formatStationTitle(eb.target.station));
       }
     }
-    if (plan && plan.transitLeg) {
+    if (plan && plan.transitLeg && !(traConn && traConn.active)) {
       lines.push("▸ 軌道轉乘建議：" + plan.transitLeg.transfer.summary + "（約 " + (dp ? dp.transitMin : plan.transitLeg.transfer.estMin) + " 分）");
       if (plan.transitLeg.transfer.avoidNote) {
         lines.push("  ⚠ " + plan.transitLeg.transfer.avoidNote);
@@ -1301,16 +1902,53 @@
       var icon = ec.status === "ok" ? "✓" : ec.status === "warn" ? "△" : "✗";
       lines.push(icon + " " + ec.op.shortName + "：" + ec.verdict);
     }
-    lines.push("※ 規定以 2026 年官方公告整理，連假或大型活動請出發前再確認。");
+    lines.push("※ 規定與時刻依 2026 官方公告／臺鐵 OpenData 整理，連假或大型活動請出發前再確認。");
     return lines.join("\n");
   }
 
   function buildCompactTransitNote(advice) {
     var dp = advice.departurePlan;
     var plan = advice.usablePlan;
+    var traConn = advice.traConnection;
     if (!dp && (!plan || (!plan.effectiveBoarding && !plan.activeAccess))) return "";
 
-    var lines = ["【捷運／兩鐵行程（" + advice.bikeTypeObj.shortLabel + "）】"];
+    var titlePrefix = (traConn && traConn.active)
+      ? (traConn.mode === "tra_direct" ? "臺鐵兩鐵行程" : "捷運＋臺鐵行程")
+      : "捷運／兩鐵行程";
+    var lines = ["【" + titlePrefix + "（" + advice.bikeTypeObj.shortLabel + "）】"];
+
+    if (dp && traConn && traConn.active) {
+      var ta = traConn.active;
+      var t = ta.train;
+      var tLabel = t.trainNo + " 次" + t.className + (t.bikeFlag && !traConn.isBagged ? "（兩鐵）" : "");
+      var fromTraName = cleanStationCoreName(ta.traFromTarget.station.name);
+      var toTraName = cleanStationCoreName(ta.traToTarget.station.name);
+
+      lines.push("建議出發：" + dp.departClock + "（提前 " + dp.totalLeadText + "，" + dp.meetupClock + " 集合）");
+      if (ta.mode === "mrt_to_tra") {
+        if (ta.mrtMin > 0) {
+          lines.push("捷運段：[" + dp.fromStation.target.group.shortBadge + "] " + dp.fromDisplay + " " + formatClock(ta.mrtRideDepMin) + " → " + ta.hub.hub.name + " " + formatClock(ta.mrtArrHubMin) + " 抵（轉乘購票 " + ta.hubTransferMin + " 分）");
+        } else {
+          lines.push("轉乘站：" + ta.hub.hub.name + "（預留購票/電梯 " + ta.hubTransferMin + " 分）");
+        }
+        lines.push("臺鐵班次：" + tLabel + "｜" + fromTraName + " " + t.depClock + " 開 → " + toTraName + " " + t.arrClock + " 抵（" + t.durationMin + " 分）");
+      } else if (ta.mode === "tra_to_mrt") {
+        lines.push("臺鐵班次：" + tLabel + "｜" + fromTraName + " " + t.depClock + " 開 → " + toTraName + " " + t.arrClock + " 抵（" + t.durationMin + " 分）");
+        lines.push("轉乘捷運：於 " + ta.hub.hub.name + " 轉乘（" + ta.hubTransferMin + " 分）→ " + dp.toDisplay + "（" + dp.exitClock + " 出站）");
+      } else {
+        lines.push("臺鐵班次：" + tLabel + "｜" + fromTraName + " " + t.depClock + " 開 → " + toTraName + " " + t.arrClock + " 抵（" + t.durationMin + " 分）");
+      }
+      if (dp.lastMileMin > 0) {
+        lines.push("出站接駁：" + dp.exitClock + " 出站，騎約 " + dp.lastMileKm + " km / " + dp.lastMileMin + " 分 → " + dp.arriveMeetupClock + " 抵集合點");
+      }
+      if (traConn.returnTrains && traConn.returnTrains.length) {
+        lines.push("回程參考（" + traConn.returnFromName + "→" + traConn.returnToName + "）：" + traConn.returnTrains.slice(0, 2).map(function (rt) { return rt.trainNo + "次 " + rt.depClock + "→" + rt.arrClock; }).join(" / "));
+      }
+      if (dp.boardingStatus === "no" && dp.boardingMessage) {
+        lines.push("⚠ 注意：" + dp.boardingMessage);
+      }
+      return lines.join("\n");
+    }
 
     if (dp) {
       lines.push("建議出發：" + dp.departClock + "（提前 " + dp.totalLeadText + "，" + dp.meetupClock + " 集合）");
@@ -1359,6 +1997,13 @@
   function buildCompactTransitPreview(advice) {
     var dp = advice.departurePlan;
     var plan = advice.usablePlan;
+    var traConn = advice.traConnection;
+    if (dp && traConn && traConn.active) {
+      var ta = traConn.active;
+      var t = ta.train;
+      var hubBit = ta.hub ? ("→ " + ta.hub.hub.name + "轉 ") : "搭 ";
+      return dp.departClock + " " + dp.fromDisplay + " " + hubBit + t.trainNo + "次" + t.className + "（" + t.depClock + "→" + t.arrClock + "）";
+    }
     if (dp) {
       if (dp.substitutedFromName && dp.hasTransitRide) {
         return dp.departClock + " 改由 " + dp.fromDisplay + " → " + dp.toDisplay + "（" + dp.exitClock + " 出站・提前 " + dp.totalLeadText + "）";
@@ -1494,6 +2139,10 @@
       overallStatus: overallStatus
     };
     advice.usablePlan = buildUsableStationsPlan(eventState, advice, opts);
+    advice.traConnection = buildTraConnectionPlan(eventState, advice, opts);
+    if (advice.traConnection && ((advice.traConnection.active && !advice.traConnection.active.feasible) || !advice.traConnection.active)) {
+      if (advice.overallStatus === "ok") advice.overallStatus = "warn";
+    }
     advice.departurePlan = buildDeparturePlan(eventState, advice);
     advice.routeDiagram = buildRouteDiagram(eventState, advice);
     advice.summaryText = buildCalendarSummaryLines(advice);

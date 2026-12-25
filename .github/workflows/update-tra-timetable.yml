@@ -1,0 +1,37 @@
+name: Update Official TRA Timetable
+
+on:
+  schedule:
+    # Run daily at 04:30 Asia/Taipei (20:30 UTC), right after TRA publishes 03:40 OpenData JSONs
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-tra-timetable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch latest official TRA OpenData timetables
+        run: node scripts/update-tra-timetable.mjs
+
+      - name: Commit updated timetable if changed
+        run: |
+          if git diff --quiet bike-calendar/tra-timetable.js; then
+            echo "No timetable changes today."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bike-calendar/tra-timetable.js
+          git commit -m "chore(bike-calendar): sync latest official TRA timetable ($(TZ=Asia/Taipei date +%Y-%m-%d))"
+          git push

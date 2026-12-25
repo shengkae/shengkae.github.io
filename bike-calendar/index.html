@@ -216,6 +216,9 @@
         <!-- Suggested departure time from start station -->
         <div id="departTimeWrap" class="depart-time-wrap hidden" aria-live="polite"></div>
 
+        <!-- Live TRA / MRT+TRA timetable connection picker & return trains -->
+        <div id="traScheduleWrap" class="tra-schedule-wrap hidden" aria-live="polite"></div>
+
         <!-- Usable destination & boarding stations -->
         <div id="usableStationsWrap" class="usable-stations-wrap hidden" aria-live="polite"></div>
       </div>
@@ -332,6 +335,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="./tra-timetable.js"></script>
   <script src="./transit-data.js"></script>
   <script src="./parser.js"></script>
   <script src="./transit-advisor.js"></script>
