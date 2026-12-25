@@ -479,6 +479,116 @@
     return (val >= 1 && val <= 1500) ? val : null;
   }
 
+  function parseElevationFromDesc(eventState) {
+    var hay = [eventState.description, eventState.rawText, eventState.route].filter(Boolean).join(" ");
+    var m = hay.match(/(?:總?爬升|海拔|落差)[^\d]{0,6}(\d{2,5})\s*(?:m|公尺|米)/i);
+    if (!m) return null;
+    var val = Number(m[1]);
+    return (val >= 20 && val <= 10000) ? val : null;
+  }
+
+  function isMultiLapRoute(eventState) {
+    var hay = [eventState.description, eventState.rawText, eventState.route].filter(Boolean).join(" ");
+    return /(?:[1-9]\s*[~～\-]\s*[2-9]\s*[趟圈]|依分組重複|重複騎|折返多趟|單趟)/.test(hay);
+  }
+
+  function extractScheduleMilestones(eventState) {
+    var source = eventState.rawText || eventState.description || "";
+    if (!source) return [];
+    var lines = String(source).replace(/\r\n?/g, "\n").split("\n");
+    var out = [];
+    var seen = {};
+
+    for (var i = 0; i < lines.length; i++) {
+      var raw = lines[i].trim();
+      if (!raw) continue;
+      // Ignore header lines containing an overall time range (e.g. 08:00–11:00)
+      if (/\d{1,2}:\d{2}\s*[-–—~～至到]\s*\d{1,2}:\d{2}/.test(raw)) continue;
+
+      // Bullet / timeline line: "▪️ 08:15 正式出發、暖身騎乘" or "08:30 中社路爬坡開始"
+      var m = raw.match(/^[^\d\w\u4e00-\u9fff]{0,6}(\d{1,2}:\d{2})(?:前|左右|後)?[\s:：\-–—]+(.+)$/);
+      if (m) {
+        var mins = PARSER.timeToMin(m[1]);
+        var label = m[2].replace(/[。.\s]+$/, "").trim();
+        if (mins != null && label && !/^(?:https?:|www\.)/i.test(label)) {
+          var key = mins + "|" + label;
+          if (!seen[key]) {
+            seen[key] = true;
+            out.push({ min: mins, clock: formatClock(mins), text: label });
+          }
+        }
+      }
+    }
+
+    out.sort(function (a, b) { return a.min - b.min; });
+    return out;
+  }
+
+  function scoreStopMilestoneMatch(stopName, milestoneText) {
+    var sClean = String(stopName || "")
+      .replace(/[（(][^）)]*[）)]/g, "")
+      .replace(/(?:集合|地點|時間|活動|起點|終點|解散|騎乘|路線|依分組|重複|門市)/g, "")
+      .trim();
+    var mClean = String(milestoneText || "").trim();
+    if (!sClean || !mClean) return 0;
+
+    // Extract contiguous CJK / alphanumeric segments from stop name
+    var chunks = sClean.match(/[\u4e00-\u9fff]{2,}|[A-Za-z0-9]{2,}/g) || [];
+    var best = 0;
+    var stopWords = { "開始": 1, "正式": 1, "出發": 1, "抵達": 1, "集合": 1, "結束": 1, "解散": 1, "騎車": 1, "騎乘": 1 };
+    for (var c = 0; c < chunks.length; c++) {
+      var chunk = chunks[c];
+      if (chunk.length >= 3 && mClean.indexOf(chunk) !== -1) {
+        best += 4;
+        continue;
+      }
+      var matched2 = {};
+      for (var k = 0; k <= chunk.length - 2; k++) {
+        var bi = chunk.slice(k, k + 2);
+        if (stopWords[bi] || matched2[bi]) continue;
+        if (mClean.indexOf(bi) !== -1) {
+          matched2[bi] = true;
+          best += 2;
+        }
+      }
+    }
+    return best;
+  }
+
+  function matchMilestonesToStops(filteredStops, milestones, startMin, endMin, skippedFirstAsStation) {
+    var assigned = {};
+    if (!milestones || !milestones.length || filteredStops.length < 3) return assigned;
+
+    var startIdx = skippedFirstAsStation ? 0 : 1;
+    var endIdx = filteredStops.length - 2;
+    var used = {};
+    var prevMin = startMin != null ? startMin : -1;
+
+    for (var i = startIdx; i <= endIdx; i++) {
+      var bestIdx = -1;
+      var bestScore = 0;
+      for (var j = 0; j < milestones.length; j++) {
+        if (used[j]) continue;
+        var ms = milestones[j];
+        if (startMin != null && !skippedFirstAsStation && ms.min <= startMin) continue;
+        if (endMin != null && ms.min >= endMin) continue;
+        if (ms.min < prevMin) continue;
+
+        var sc = scoreStopMilestoneMatch(filteredStops[i], ms.text);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestIdx = j;
+        }
+      }
+      if (bestIdx !== -1 && bestScore >= 2) {
+        used[bestIdx] = true;
+        prevMin = milestones[bestIdx].min;
+        assigned[i] = milestones[bestIdx];
+      }
+    }
+    return assigned;
+  }
+
   function isStationUsableForBike(group, station, bikeType) {
     if (!group || !station) return false;
     var isBagged = bikeType === "folded_bag" || bikeType === "dismantled_bag";
@@ -924,6 +1034,8 @@
     var startMin = eventState.isAllDay ? null : PARSER.timeToMin(eventState.startTime);
     var endMin = eventState.isAllDay ? null : PARSER.timeToMin(eventState.endTime);
     var totalRideDistKm = parseDistanceFromDesc(eventState);
+    var elevationM = parseElevationFromDesc(eventState);
+    var multiLap = isMultiLapRoute(eventState);
 
     var rideWindowMin = null;
     if (startMin != null && endMin != null) {
@@ -954,9 +1066,10 @@
       }
     }
 
-    var legCount = skippedFirstAsStation ? filteredStops.length : Math.max(0, filteredStops.length - 1);
-    var perLegDist = (totalRideDistKm && legCount > 0) ? Math.round((totalRideDistKm / legCount) * 10) / 10 : null;
-    var perLegMin = (estRideMin && legCount > 0) ? Math.round(estRideMin / legCount) : null;
+    // Match real schedule timestamps from the pasted announcement instead of faking equal splits
+    var milestones = extractScheduleMilestones(eventState);
+    var matchedMilestones = matchMilestonesToStops(filteredStops, milestones, startMin, endMin, skippedFirstAsStation);
+    var singleDirectLeg = filteredStops.length === 2 && !skippedFirstAsStation && !multiLap;
 
     var nodes = [];
     var warmUpMin = 0;
@@ -981,10 +1094,7 @@
         if (hasWarmUp) {
           connLabel = "出站暖身騎往集合點・約 " + activeAccess.distKm + " km・" + activeAccess.bikeMin + " 分鐘";
         } else {
-          var firstBits = [];
-          if (perLegDist) firstBits.push("約 " + perLegDist + " km");
-          if (perLegMin) firstBits.push("約 " + formatDurationMin(perLegMin));
-          connLabel = firstBits.length ? firstBits.join("・") : "由此可攜車站出發進入路線";
+          connLabel = "由此可攜車站出發進入路線";
         }
       }
 
@@ -1009,28 +1119,31 @@
     for (var i = 0; i < filteredStops.length; i++) {
       var isFirst = i === 0;
       var isLast = i === filteredStops.length - 1;
+      var matchedMs = matchedMilestones[i] || null;
       var eta = null;
       if (startMin != null) {
         if (isFirst && !skippedFirstAsStation) eta = startMin;
         else if (isLast && endMin != null) eta = endMin;
-        else if (perLegMin != null) eta = startMin + perLegMin * (skippedFirstAsStation ? i + 1 : i);
+        else if (matchedMs) eta = matchedMs.min;
       }
 
+      var stopNum = skippedFirstAsStation ? i + 1 : i;
       var roleLabel = isFirst
         ? (skippedFirstAsStation ? "騎行首段" : "活動集合／起點")
         : isLast
           ? "騎行終點"
-          : "途經站 " + (skippedFirstAsStation ? i + 1 : i);
+          : (matchedMs ? ("途經站 " + stopNum + "・" + matchedMs.text) : ("途經站 " + stopNum));
 
       var conn = null;
       if (!isLast) {
-        var bits = [];
-        if (perLegDist) bits.push("約 " + perLegDist + " km");
-        if (perLegMin) bits.push("約 " + formatDurationMin(perLegMin));
+        var legLabel = "";
+        if (singleDirectLeg && totalRideDistKm) {
+          legLabel = "全程約 " + totalRideDistKm + " km" + (elevationM ? "・爬升 " + elevationM + " m" : "");
+        }
         conn = {
           dashed: false,
           color: "#0f766e",
-          label: bits.length ? bits.join("・") : "騎行路段"
+          label: legLabel
         };
       } else if (hasSeparateRetreat) {
         var rDist = retreatStation.distKm;
@@ -1110,6 +1223,12 @@
     }
 
     var totalMin = (estRideMin || 0) + warmUpMin + retreatMin;
+    var distanceSummary = "";
+    if (totalRideDistKm) {
+      distanceSummary = (multiLap ? "單趟約 " : "約 ") + totalRideDistKm + " km" + (elevationM ? "／爬升 " + elevationM + " m" : "");
+    } else if (elevationM) {
+      distanceSummary = "爬升約 " + elevationM + " m";
+    }
 
     return {
       nodes: nodes,
@@ -1118,6 +1237,9 @@
       retreatStation: hasSeparateRetreat ? retreatStation : null,
       warmUpMin: warmUpMin,
       totalRideDistKm: totalRideDistKm,
+      elevationM: elevationM,
+      isMultiLap: multiLap,
+      distanceSummary: distanceSummary,
       estRideMin: estRideMin,
       totalMin: totalMin > 0 ? totalMin : null,
       totalMinText: totalMin > 0 ? formatDurationMin(totalMin) : "",
@@ -1161,7 +1283,7 @@
     if (advice.routeDiagram && advice.routeDiagram.nodes.length >= 2) {
       lines.push("▸ 可攜車站點路線與時間參考：" + advice.routeDiagram.textRoute);
       if (advice.routeDiagram.totalMinText) {
-        lines.push("  預估騎行耗時：" + advice.routeDiagram.totalMinText + (advice.routeDiagram.totalRideDistKm ? "（活動里程約 " + advice.routeDiagram.totalRideDistKm + " km）" : ""));
+        lines.push("  活動含接駁：" + advice.routeDiagram.totalMinText + (advice.routeDiagram.distanceSummary ? "（" + advice.routeDiagram.distanceSummary + "）" : ""));
       }
     }
     if (advice.hubMatches.length) {

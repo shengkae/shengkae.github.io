@@ -611,15 +611,15 @@
         kw.appendChild(el("strong", null, rm.activeAccess.distKm + " km / " + rm.warmUpMin + " 分"));
         kpis.appendChild(kw);
       }
-      if (rm.totalRideDistKm) {
+      if (rm.distanceSummary) {
         var kd = el("span", "rm-kpi");
-        kd.appendChild(document.createTextNode("活動里程約 "));
-        kd.appendChild(el("strong", null, rm.totalRideDistKm + " km"));
+        kd.appendChild(document.createTextNode("路線 "));
+        kd.appendChild(el("strong", null, rm.distanceSummary));
         kpis.appendChild(kd);
       }
       if (rm.totalMinText) {
         var kt = el("span", "rm-kpi");
-        kt.appendChild(document.createTextNode("預估騎行耗時 "));
+        kt.appendChild(document.createTextNode("活動含接駁 "));
         kt.appendChild(el("strong", null, rm.totalMinText));
         kpis.appendChild(kt);
       }
